@@ -6869,6 +6869,8 @@
     "token (unit)": "token",
     "Token Breakdown": "Token 明细",
     "Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard": "令牌数量超过上限，仅允许精确搜索，请勿使用 % 通配符",
+    "Token count request limit must be an integer between 1 and 100000000": "计数接口请求上限必须是 1 到 100000000 之间的整数",
+    "Token count requests per user per 10 minutes": "计数接口每用户每 10 分钟请求上限",
     "Token Endpoint": "令牌端点",
     "Token Endpoint (Optional)": "Token 端点（可选）",
     "Token estimator": "Token 估算器",

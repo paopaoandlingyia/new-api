@@ -6869,6 +6869,8 @@
     "token (unit)": "token",
     "Token Breakdown": "Chi tiết token",
     "Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard": "Số lượng token vượt quá giới hạn. Chỉ cho phép tìm kiếm chính xác, không dùng ký tự đại diện %",
+    "Token count request limit must be an integer between 1 and 100000000": "Giới hạn yêu cầu đếm token phải là số nguyên từ 1 đến 100000000",
+    "Token count requests per user per 10 minutes": "Giới hạn số yêu cầu đếm token mỗi người dùng trong 10 phút",
     "Token Endpoint": "Điểm cuối Token",
     "Token Endpoint (Optional)": "Điểm cuối Token (Tùy chọn)",
     "Token estimator": "Ước tính token",

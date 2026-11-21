@@ -6869,6 +6869,8 @@
     "token (unit)": "token",
     "Token Breakdown": "トークン内訳",
     "Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard": "トークン数が上限を超えています。完全一致検索のみ可能なため、% ワイルドカードは使用しないでください",
+    "Token count request limit must be an integer between 1 and 100000000": "トークン計数リクエストの上限は 1 から 100000000 までの整数で指定してください",
+    "Token count requests per user per 10 minutes": "ユーザーごとの 10 分間あたりのトークン計数リクエスト上限",
     "Token Endpoint": "トークンエンドポイント",
     "Token Endpoint (Optional)": "トークンエンドポイント (オプション)",
     "Token estimator": "トークン見積り",

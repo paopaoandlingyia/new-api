@@ -6869,6 +6869,8 @@
     "token (unit)": "token",
     "Token Breakdown": "Детализация токенов",
     "Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard": "Количество токенов превышает лимит. Разрешён только точный поиск, не используйте подстановочный знак %",
+    "Token count request limit must be an integer between 1 and 100000000": "Лимит запросов на подсчёт токенов должен быть целым числом от 1 до 100000000",
+    "Token count requests per user per 10 minutes": "Лимит запросов на подсчёт токенов за 10 минут на пользователя",
     "Token Endpoint": "Конечная точка токена",
     "Token Endpoint (Optional)": "Конечная точка токена (необязательно)",
     "Token estimator": "Оценка токенов",

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting/config"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-contrib/static"
 	"github.com/gin-gonic/gin"
@@ -94,6 +96,44 @@ func TestRedisUserRateLimiterUsesSharedFixedWindow(t *testing.T) {
 	key := redisUserRateLimitKey("USER", 42)
 	assert.True(t, redisServer.Exists(key))
 	assert.Equal(t, 23*time.Second, redisServer.TTL(key))
+}
+
+func TestCountTokensRateLimitSharesUserQuotaAndAppliesSavedChanges(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	redisServer, _ := useRateLimitMiniRedis(t)
+	optionKey := operation_setting.CountTokensRateLimitOptionKey
+	original := config.GlobalConfig.ExportAllConfigs()[optionKey]
+	t.Cleanup(func() {
+		require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{optionKey: original}))
+	})
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{optionKey: "1"}))
+
+	router := gin.New()
+	users := map[string]int{"first-key": 42, "second-key": 42, "other-key": 43}
+	router.POST("/v1/messages/count_tokens", func(c *gin.Context) {
+		c.Set("id", users[c.GetHeader("x-api-key")])
+	}, CountTokensRateLimit(), func(c *gin.Context) {
+		c.Status(http.StatusBadRequest)
+	})
+	countTokens := func(key string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/v1/messages/count_tokens", nil)
+		req.Header.Set("x-api-key", key)
+		resp := httptest.NewRecorder()
+		router.ServeHTTP(resp, req)
+		return resp
+	}
+
+	assert.Equal(t, http.StatusBadRequest, countTokens("first-key").Code)
+	limited := countTokens("second-key")
+	assert.Equal(t, http.StatusTooManyRequests, limited.Code)
+	assert.Equal(t, "600", limited.Header().Get("Retry-After"))
+	assert.Equal(t, http.StatusBadRequest, countTokens("other-key").Code)
+
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{optionKey: "3"}))
+	assert.Equal(t, http.StatusBadRequest, countTokens("second-key").Code)
+	assert.Equal(t, http.StatusTooManyRequests, countTokens("first-key").Code)
+	redisServer.FastForward(10 * time.Minute)
+	assert.Equal(t, http.StatusBadRequest, countTokens("first-key").Code)
 }
 
 func TestRedisEmailVerificationRateLimiterPreservesResponseAndTTL(t *testing.T) {

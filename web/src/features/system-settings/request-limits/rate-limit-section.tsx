@@ -66,12 +66,21 @@ const isValidJSON = (value: string | undefined) => {
   }
 }
 
-const createRateLimitSchema = (t: (key: string) => string) =>
-  z.object({
+const createRateLimitSchema = (t: (key: string) => string) => {
+  const countTokensLimitError = t(
+    'Token count request limit must be an integer between 1 and 100000000'
+  )
+  return z.object({
     ModelRequestRateLimitEnabled: z.boolean(),
     ModelRequestRateLimitDurationMinutes: z.number().min(0),
     ModelRequestRateLimitCount: z.number().min(0).max(100000000),
     ModelRequestRateLimitSuccessCount: z.number().min(1).max(100000000),
+    countTokensMaxRequests: z
+      .number({ error: countTokensLimitError })
+      .refine(
+        (value) => Number.isInteger(value) && value >= 1 && value <= 100000000,
+        { error: countTokensLimitError }
+      ),
     ModelRequestRateLimitGroup: z
       .string()
       .optional()
@@ -79,6 +88,7 @@ const createRateLimitSchema = (t: (key: string) => string) =>
         message: t('Invalid JSON format or values out of allowed range'),
       }),
   })
+}
 
 type RateLimitFormValues = z.infer<ReturnType<typeof createRateLimitSchema>>
 
@@ -110,7 +120,11 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
     )
 
     for (const [key, value] of updates) {
-      await updateOption.mutateAsync({ key, value: value ?? '' })
+      const optionKey =
+        key === 'countTokensMaxRequests'
+          ? 'count_tokens_rate_limit_setting.max_requests'
+          : key
+      await updateOption.mutateAsync({ key: optionKey, value: value ?? '' })
     }
   }
 
@@ -239,6 +253,32 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
               )}
             />
           </div>
+
+          <FormField
+            control={form.control}
+            name='countTokensMaxRequests'
+            render={({ field }) => (
+              <FormItem className='max-w-sm'>
+                <FormLabel>
+                  {t('Token count requests per user per 10 minutes')}
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    type='number'
+                    min={1}
+                    max={100000000}
+                    step={1}
+                    {...field}
+                    value={Number.isNaN(field.value) ? '' : field.value}
+                    onChange={(event) =>
+                      field.onChange(event.target.valueAsNumber)
+                    }
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
           <FormField
             control={form.control}

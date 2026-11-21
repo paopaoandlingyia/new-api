@@ -6869,6 +6869,8 @@
     "token (unit)": "token",
     "Token Breakdown": "Détails des tokens",
     "Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard": "Le nombre de jetons dépasse la limite. Seule la recherche exacte est autorisée, n'utilisez pas le joker %",
+    "Token count request limit must be an integer between 1 and 100000000": "La limite de requêtes de comptage de jetons doit être un entier compris entre 1 et 100000000",
+    "Token count requests per user per 10 minutes": "Requêtes de comptage de jetons par utilisateur toutes les 10 minutes",
     "Token Endpoint": "Point de terminaison de jeton",
     "Token Endpoint (Optional)": "Point de terminaison du jeton (Facultatif)",
     "Token estimator": "Estimation des jetons",

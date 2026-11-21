@@ -6869,6 +6869,8 @@
     "token (unit)": "token",
     "Token Breakdown": "Token Breakdown",
     "Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard": "Token count exceeds the limit. Only exact search is allowed, do not use the % wildcard",
+    "Token count request limit must be an integer between 1 and 100000000": "Token count request limit must be an integer between 1 and 100000000",
+    "Token count requests per user per 10 minutes": "Token count requests per user per 10 minutes",
     "Token Endpoint": "Token Endpoint",
     "Token Endpoint (Optional)": "Token Endpoint (Optional)",
     "Token estimator": "Token estimator",

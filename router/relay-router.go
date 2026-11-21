@@ -78,6 +78,9 @@ func SetRelayRouter(router *gin.Engine) {
 		relayV1Router.GET("/responses", controller.ResponsesWebSocket)
 	}
 	relayV1Router.Use(middleware.ModelRequestRateLimit())
+	relayV1Router.POST("/messages/count_tokens", middleware.CountTokensRateLimit(), middleware.Distribute(), func(c *gin.Context) {
+		controller.Relay(c, types.RelayFormatClaude)
+	})
 	{
 		// WebSocket 路由（统一到 Relay）
 		wsRouter := relayV1Router.Group("")
@@ -92,12 +95,7 @@ func SetRelayRouter(router *gin.Engine) {
 		httpRouter.Use(middleware.Distribute())
 
 		// claude related routes
-		// TODO: /messages/count_tokens is disabled. The current controller.CountClaudeTokens
-		// httpRouter.POST("/messages/count_tokens", controller.CountClaudeTokens)
 		httpRouter.POST("/messages", func(c *gin.Context) {
-			controller.Relay(c, types.RelayFormatClaude)
-		})
-		httpRouter.POST("/messages/count_tokens", func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatClaude)
 		})
 
