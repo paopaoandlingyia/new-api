@@ -44,6 +44,7 @@ function Fixture() {
             QuotaForNewUser: 0,
             QuotaForInviter: 0,
             QuotaForInvitee: 0,
+            ReferralProgramDescription: '',
             TopUpLink: '',
             quota_setting: {
               enable_free_model_pre_consume: true,
@@ -77,6 +78,36 @@ async function renderSettings() {
 
 beforeEach(() => {
   vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
+})
+
+test('saves the referral program description and lets the administrator clear it', async () => {
+  const user = userEvent.setup()
+  await renderSettings()
+  const description = screen.getByRole('textbox', {
+    name: 'Referral Program Description',
+  })
+  const save = screen.getByRole('button', { name: 'Save Changes' })
+  const text = 'Get rewards on eligible recharges.'
+  expect(description).toHaveValue('')
+
+  await user.type(description, text)
+  await user.click(save)
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith('/api/option/', {
+      key: 'ReferralProgramDescription',
+      value: text,
+    })
+  )
+  await waitFor(() => expect(save).toBeEnabled())
+
+  await user.clear(description)
+  await user.click(save)
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith('/api/option/', {
+      key: 'ReferralProgramDescription',
+      value: '',
+    })
+  )
 })
 
 test.each(['0.5', '1.5', '2.5', '0.0001'])(

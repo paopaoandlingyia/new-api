@@ -195,6 +195,12 @@ func UpdateOption(c *gin.Context) {
 		common.ApiErrorMsg(c, "Use the crypto payment configuration endpoint")
 		return
 	}
+	if option.Key == model.ReferralProgramDescriptionOptionKey {
+		if _, ok := option.Value.(string); !ok {
+			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
+			return
+		}
+	}
 	switch option.Value.(type) {
 	case bool:
 		option.Value = common.Interface2String(option.Value.(bool))

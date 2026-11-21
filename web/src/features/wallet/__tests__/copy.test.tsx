@@ -26,6 +26,7 @@ import en from '@/i18n/locales/en.json'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 
+import { AffiliateRewardsCard } from '../components/affiliate-rewards-card'
 import { RechargeFormCard } from '../components/recharge-form-card'
 
 const i18n = createInstance()
@@ -38,6 +39,42 @@ beforeEach(async () => {
     resources: { en, zh },
     interpolation: { escapeValue: false },
   })
+})
+
+it.each([undefined, '', ' \n '])(
+  'uses the localized default referral description when the configured value is %j',
+  async (description) => {
+    const defaultDescription =
+      'Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.'
+    render(
+      <I18nextProvider i18n={i18n}>
+        <AffiliateRewardsCard
+          user={null}
+          affiliateLink='https://example.com/register?aff=code'
+          description={description}
+          onTransfer={vi.fn()}
+        />
+      </I18nextProvider>
+    )
+    expect(screen.getByText(zh.translation[defaultDescription])).toBeVisible()
+    await act(() => i18n.changeLanguage('en'))
+    expect(screen.getByText(defaultDescription)).toBeVisible()
+  }
+)
+
+it('shows the configured referral description as plain text', () => {
+  const description = '<strong>Earn 5% on eligible recharges.</strong>'
+  render(
+    <I18nextProvider i18n={i18n}>
+      <AffiliateRewardsCard
+        user={null}
+        affiliateLink='https://example.com/register?aff=code'
+        description={description}
+        onTransfer={vi.fn()}
+      />
+    </I18nextProvider>
+  )
+  expect(screen.getByText(description)).toBeVisible()
 })
 
 it('translates billing history statuses and updates them when the language changes', async () => {

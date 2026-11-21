@@ -26,12 +26,14 @@ import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatQuota } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import type { UserWalletData } from '../types'
 
 interface AffiliateRewardsCardProps {
   user: UserWalletData | null
   affiliateLink: string
+  description?: string
   onTransfer: () => void
   complianceConfirmed?: boolean
   loading?: boolean
@@ -40,6 +42,7 @@ interface AffiliateRewardsCardProps {
 export function AffiliateRewardsCard({
   user,
   affiliateLink,
+  description,
   onTransfer,
   complianceConfirmed = true,
   loading,
@@ -61,6 +64,7 @@ export function AffiliateRewardsCard({
   }
 
   const hasRewards = (user?.aff_quota ?? 0) > 0
+  const customDescription = description?.trim()
 
   return (
     <Card data-card-hover='false' className='bg-muted/20 py-0'>
@@ -73,10 +77,18 @@ export function AffiliateRewardsCard({
             <h3 className='truncate text-sm font-semibold'>
               {t('Referral Program')}
             </h3>
-            <p className='text-muted-foreground line-clamp-1 text-xs'>
-              {t(
-                'Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.'
+            <p
+              className={cn(
+                'text-muted-foreground text-xs',
+                customDescription
+                  ? 'wrap-anywhere whitespace-pre-line'
+                  : 'line-clamp-1'
               )}
+            >
+              {customDescription ||
+                t(
+                  'Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.'
+                )}
             </p>
           </div>
         </div>

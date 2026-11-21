@@ -116,6 +116,10 @@ func GetTopUpInfo(c *gin.Context) {
 		}
 	}
 
+	common.OptionMapRWMutex.RLock()
+	referralProgramDescription := common.OptionMap[model.ReferralProgramDescriptionOptionKey]
+	common.OptionMapRWMutex.RUnlock()
+
 	data := gin.H{
 		"enable_crypto_topup":              enableCrypto,
 		"crypto_networks":                  cfg.Networks(),
@@ -128,6 +132,7 @@ func GetTopUpInfo(c *gin.Context) {
 		"enable_redemption":                complianceConfirmed,
 		"payment_compliance_confirmed":     complianceConfirmed,
 		"payment_compliance_terms_version": operation_setting.CurrentComplianceTermsVersion,
+		"referral_program_description":     referralProgramDescription,
 		"waffo_pay_methods": func() any {
 			if enableWaffo {
 				return setting.GetWaffoPayMethods()
