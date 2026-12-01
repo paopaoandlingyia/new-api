@@ -161,7 +161,7 @@ export function Footer(props: FooterProps) {
   } = useSystemConfig()
 
   const displayLogo = systemLogo || props.logo || '/logo.png'
-  const displayName = systemName || props.name || 'Emrail'
+  const displayName = systemName || props.name || 'EmRail'
   const useBrandMark = isDefaultBrandLogo(displayLogo)
   const isDemoSiteMode = Boolean(demoSiteEnabled)
   const currentYear = new Date().getFullYear()
