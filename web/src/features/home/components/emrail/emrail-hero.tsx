@@ -97,10 +97,10 @@ export function EmrailHero(props: EmrailHeroProps) {
   }
 
   return (
-    <section className='relative overflow-hidden border-b pt-24 pb-16 md:pt-32 md:pb-20'>
+    <section className='relative isolate overflow-hidden border-b pt-24 pb-16 md:pt-32 md:pb-20'>
       <EmrailBackdrop />
 
-      <div className='mx-auto max-w-6xl px-4 sm:px-6'>
+      <div className='relative z-10 mx-auto max-w-6xl px-4 sm:px-6'>
         <div className='grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-10'>
           {/* Left column: Positioning & CTAs */}
           <div className='flex flex-col items-start lg:col-span-6'>
