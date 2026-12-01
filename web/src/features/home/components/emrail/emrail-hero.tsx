@@ -26,6 +26,7 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { EmrailBackdrop } from './emrail-backdrop'
 import { QuickstartCard } from './quickstart-card'
 import type { GatewayHealthTone } from './use-live-gateway-overview'
 
@@ -97,21 +98,7 @@ export function EmrailHero(props: EmrailHeroProps) {
 
   return (
     <section className='relative overflow-hidden border-b pt-24 pb-16 md:pt-32 md:pb-20'>
-      {/* Subtle architectural grid & cobalt-cyan rail glow */}
-      <div
-        aria-hidden='true'
-        className='pointer-events-none absolute inset-0 -z-10'
-        style={{
-          backgroundImage: [
-            'radial-gradient(ellipse 55% 45% at 18% 12%, color-mix(in oklch, var(--primary) 16%, transparent) 0%, transparent 72%)',
-            'radial-gradient(ellipse 45% 40% at 86% 18%, color-mix(in oklch, var(--chart-2) 12%, transparent) 0%, transparent 72%)',
-          ].join(', '),
-        }}
-      />
-      <div
-        aria-hidden='true'
-        className='pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_18%,black_15%,transparent_100%)] bg-[size:3.5rem_3.5rem] opacity-45 dark:opacity-25'
-      />
+      <EmrailBackdrop />
 
       <div className='mx-auto max-w-6xl px-4 sm:px-6'>
         <div className='grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-10'>

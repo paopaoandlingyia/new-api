@@ -21,7 +21,7 @@ For commercial licensing, please contact support@quantumnous.com
  */
 
 // System Configuration Defaults
-export const DEFAULT_SYSTEM_NAME = 'New API'
+export const DEFAULT_SYSTEM_NAME = 'Emrail'
 export const DEFAULT_LOGO = '/logo.png'
 
 export function isDefaultBrandLogo(logo?: string | null): boolean {

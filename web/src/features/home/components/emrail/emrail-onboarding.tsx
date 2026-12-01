@@ -101,6 +101,50 @@ export function EmrailOnboarding(props: EmrailOnboardingProps) {
           aria-hidden='true'
           className='via-primary/70 absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent to-transparent'
         />
+        <svg
+          aria-hidden='true'
+          viewBox='0 0 960 220'
+          preserveAspectRatio='xMidYMid slice'
+          fill='none'
+          className='pointer-events-none absolute inset-0 -z-0 size-full opacity-75'
+        >
+          <g transform='rotate(-7 480 110)'>
+            <line
+              x1='-40'
+              y1='138'
+              x2='1000'
+              y2='138'
+              className='stroke-primary/18'
+              strokeWidth='1'
+            />
+            <line
+              x1='-40'
+              y1='150'
+              x2='1000'
+              y2='150'
+              className='stroke-primary/14'
+              strokeWidth='1'
+            />
+            <line
+              x1='-40'
+              y1='144'
+              x2='1000'
+              y2='144'
+              className='stroke-primary emrail-pulse-track emrail-pulse-medium opacity-75'
+              strokeWidth='1.75'
+              strokeLinecap='round'
+            />
+          </g>
+          <ellipse
+            cx='810'
+            cy='110'
+            rx='180'
+            ry='82'
+            className='stroke-primary/15'
+            strokeWidth='1'
+            strokeDasharray='4 6'
+          />
+        </svg>
         <div
           aria-hidden='true'
           className='pointer-events-none absolute inset-0 -z-10'
@@ -109,7 +153,7 @@ export function EmrailOnboarding(props: EmrailOnboardingProps) {
               'radial-gradient(ellipse 60% 70% at 85% 50%, color-mix(in oklch, var(--primary) 12%, transparent) 0%, transparent 70%)',
           }}
         />
-        <div className='flex flex-col items-start justify-between gap-6 md:flex-row md:items-center'>
+        <div className='relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center'>
           <div className='max-w-xl'>
             <h2 className='text-foreground text-2xl font-semibold tracking-tight sm:text-3xl'>
               {t('Ready to connect your workflow?')}

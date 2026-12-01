@@ -745,3 +745,43 @@ For commercial licensing, please contact support@quantumnous.com
     display: none;
   }
 }
+
+/* Emrail hero electromagnetic rail pulse animations */
+@keyframes emrail-pulse-travel {
+  0% {
+    stroke-dashoffset: 1750;
+  }
+  100% {
+    stroke-dashoffset: -1750;
+  }
+}
+
+.emrail-pulse-track {
+  stroke-dasharray: 110 1640;
+  animation: emrail-pulse-travel 7.5s linear infinite;
+}
+
+.emrail-pulse-fast {
+  stroke-dasharray: 130 1620;
+  animation-duration: 6.2s;
+}
+
+.emrail-pulse-medium {
+  stroke-dasharray: 90 1660;
+  animation-duration: 9.4s;
+  animation-delay: -3.2s;
+}
+
+.emrail-pulse-slow {
+  stroke-dasharray: 70 1680;
+  animation-duration: 11.8s;
+  animation-delay: -5.5s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emrail-pulse-track {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.25;
+  }
+}
