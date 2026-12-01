@@ -1116,19 +1116,29 @@ func performPluginRequest(handler http.Handler, method, path string) *httptest.R
 func TestWebFallbackDoesNotCacheMissingAPIOrAssets(t *testing.T) {
 	outer := gin.New()
 	SetWebRouter(outer, WebAssets{IndexPage: []byte("dashboard")}, func(c *gin.Context) { c.Next() })
-	for _, path := range []string{"/api/user/token/status", "/api/audit/self?p=1", "/v1/missing", "/assets/missing.js"} {
+	for _, path := range []string{"/api/user/token/status", "/api/audit/self?p=1", "/v1/missing", "/assets/missing.js", "/static/js/missing.js", "/static/js/missing.js?v=1"} {
 		t.Run(path, func(t *testing.T) {
 			response := performPluginRequest(outer, http.MethodGet, path)
 			assert.Equal(t, http.StatusNotFound, response.Code)
 			assert.Contains(t, response.Body.String(), "Invalid URL")
 			assert.Contains(t, response.Header().Get("Cache-Control"), "no-store")
 			assert.NotContains(t, response.Header().Get("Cache-Control"), "604800")
+			assert.NotContains(t, response.Header().Get("Cache-Control"), "31536000")
+			assert.NotContains(t, response.Header().Get("Cache-Control"), "immutable")
 		})
 	}
+	headReq := httptest.NewRequest(http.MethodHead, "/static/js/missing.js?v=1", nil)
+	headReq.Header.Set("Accept-Encoding", "gzip")
+	headResp := httptest.NewRecorder()
+	outer.ServeHTTP(headResp, headReq)
+	assert.Equal(t, http.StatusNotFound, headResp.Code)
+	assert.Contains(t, headResp.Header().Get("Cache-Control"), "no-store")
+	assert.NotContains(t, headResp.Header().Get("Cache-Control"), "immutable")
+
 	page := performPluginRequest(outer, http.MethodGet, "/security")
 	assert.Equal(t, http.StatusOK, page.Code)
 	assert.Equal(t, "dashboard", page.Body.String())
-	assert.Equal(t, "no-cache", page.Header().Get("Cache-Control"))
+	assert.Contains(t, page.Header().Get("Cache-Control"), "no-store")
 }
 
 func TestSecurityRoutesDisableCachingBeforeAuthentication(t *testing.T) {
