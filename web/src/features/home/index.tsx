@@ -26,16 +26,21 @@ import { useTheme } from '@/context/theme-provider'
 import { isLikelyHtml } from '@/lib/content-format'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { CTA, Features, Hero, HowItWorks, Stats } from './components'
+import { EmrailCapabilities } from './components/emrail/emrail-capabilities'
+import { EmrailHero } from './components/emrail/emrail-hero'
+import { EmrailLiveCatalog } from './components/emrail/emrail-live-catalog'
+import { EmrailOnboarding } from './components/emrail/emrail-onboarding'
+import { useLiveGatewayOverview } from './components/emrail/use-live-gateway-overview'
 import { useHomePageContent } from './hooks'
 
 export function Home() {
   const { i18n, t } = useTranslation()
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const { resolvedTheme } = useTheme()
-  const { auth } = useAuthStore()
-  const isAuthenticated = !!auth.user
+  const user = useAuthStore((state) => state.auth.user)
+  const isAuthenticated = Boolean(user)
   const { content, isLoaded, isUrl } = useHomePageContent()
+  const overview = useLiveGatewayOverview()
 
   const syncIframePreferences = useCallback(() => {
     try {
@@ -72,14 +77,6 @@ export function Home() {
     if (isUrl) {
       return (
         <PublicLayout showMainContainer={false}>
-          {/*
-            allow-top-navigation-by-user-activation: the custom home page URL is
-            admin-configured (trusted); this lets its target="_top" nav/menu links
-            navigate the top-level window on user click. The default sandbox blocks
-            this on desktop, while some mobile browsers allow it via allow-popups,
-            causing inconsistent behavior. This token only permits user-activated
-            top-level navigation and does NOT grant same-origin access.
-          */}
           <iframe
             ref={iframeRef}
             src={content}
@@ -120,13 +117,32 @@ export function Home() {
     )
   }
 
+  const sampleModel =
+    overview.featuredModels[0]?.model_name || 'claude-sonnet-4-5'
+
   return (
     <PublicLayout showMainContainer={false}>
-      <Hero isAuthenticated={isAuthenticated} />
-      <Stats />
-      <Features />
-      <HowItWorks />
-      <CTA isAuthenticated={isAuthenticated} />
+      <main>
+        <EmrailHero
+          isAuthenticated={isAuthenticated}
+          baseUrl={overview.baseUrl}
+          sampleModel={sampleModel}
+          modelCount={overview.models.length}
+          groupCount={overview.groups.length}
+          healthTone={overview.health.tone}
+          unavailableCount={overview.health.unavailable}
+          maintenanceCount={overview.health.maintenance}
+        />
+        <EmrailCapabilities />
+        <EmrailLiveCatalog
+          groups={overview.groups}
+          featuredModels={overview.featuredModels}
+          totalModelCount={overview.models.length}
+          isLoadingStatus={overview.isLoadingStatus}
+          isLoadingPricing={overview.isLoadingPricing}
+        />
+        <EmrailOnboarding isAuthenticated={isAuthenticated} />
+      </main>
       <Footer />
     </PublicLayout>
   )

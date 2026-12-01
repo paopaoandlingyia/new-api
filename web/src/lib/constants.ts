@@ -24,6 +24,11 @@ For commercial licensing, please contact support@quantumnous.com
 export const DEFAULT_SYSTEM_NAME = 'New API'
 export const DEFAULT_LOGO = '/logo.png'
 
+export function isDefaultBrandLogo(logo?: string | null): boolean {
+  const trimmed = logo?.trim()
+  return !trimmed || trimmed === DEFAULT_LOGO
+}
+
 // LocalStorage Keys
 export const STORAGE_KEYS = {
   SYSTEM_NAME: 'system_name',
