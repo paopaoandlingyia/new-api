@@ -70,6 +70,32 @@ func geminiRelayHandler(c *gin.Context, info *relaycommon.RelayInfo) *types.NewA
 	return err
 }
 
+// ensureClaudeCountTokensFunding requires a funded wallet or an active
+// subscription before forwarding free /v1/messages/count_tokens requests.
+func ensureClaudeCountTokensFunding(c *gin.Context, userId int) *types.NewAPIError {
+	userQuota, err := model.GetUserQuota(userId, false)
+	if err != nil {
+		return types.NewError(err, types.ErrorCodeQueryDataError, types.ErrOptionWithSkipRetry())
+	}
+	if userQuota > 0 {
+		return nil
+	}
+	hasSub, subErr := model.HasActiveUserSubscription(userId)
+	if subErr != nil {
+		return types.NewError(subErr, types.ErrorCodeQueryDataError, types.ErrOptionWithSkipRetry())
+	}
+	if hasSub {
+		return nil
+	}
+	return types.NewErrorWithStatusCode(
+		errors.New(i18n.T(c, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota)})),
+		types.ErrorCodeInsufficientUserQuota,
+		http.StatusForbidden,
+		types.ErrOptionWithSkipRetry(),
+		types.ErrOptionWithNoRecordErrorLog(),
+	)
+}
+
 func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 
 	requestId := c.GetString(common.RequestIdKey)
@@ -187,7 +213,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		defer stopKeepAlive()
 	}
 
-	if !isClaudeCountTokens {
+	if isClaudeCountTokens {
+		if newAPIError = ensureClaudeCountTokensFunding(c, relayInfo.UserId); newAPIError != nil {
+			return
+		}
+	} else {
 		if newAPIError = relay.PrepareRequestBilling(c, relayInfo); newAPIError != nil {
 			return
 		}
