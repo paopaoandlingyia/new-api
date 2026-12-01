@@ -1,12 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <style>
+    .rail { fill: #0f172a; }
+    .beam-start { stop-color: #2563eb; }
+    .beam-end { stop-color: #06b6d4; }
+    @media (prefers-color-scheme: dark) {
+      .rail { fill: #f8fafc; }
+      .beam-start { stop-color: #38bdf8; }
+      .beam-end { stop-color: #3b82f6; }
+    }
+  </style>
   <defs>
-    <linearGradient id="emrail-fav-beam" x1="7" y1="20" x2="33" y2="20" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38bdf8" />
-      <stop offset="100%" stop-color="#2563eb" />
+    <linearGradient id="emrail-fav-beam" x1="1" y1="16" x2="31" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb" class="beam-start" />
+      <stop offset="100%" stop-color="#06b6d4" class="beam-end" />
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="38" height="38" rx="9" fill="#0f172a" />
-  <path d="M11 9.5H31L27.5 14.5H11V9.5Z" fill="#f8fafc" />
-  <path d="M7 17.5H33L29.5 22.5H7V17.5Z" fill="url(#emrail-fav-beam)" />
-  <path d="M11 25.5H27L23.5 30.5H11V25.5Z" fill="#f8fafc" />
+  <path class="rail" fill="#0f172a" d="M5 2H28L24 8H5V2Z" />
+  <path fill="url(#emrail-fav-beam)" d="M1 13H31L27 19H1V13Z" />
+  <path class="rail" fill="#0f172a" d="M5 24H24L20 30H5V24Z" />
 </svg>
