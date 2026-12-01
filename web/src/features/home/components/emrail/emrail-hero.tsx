@@ -148,12 +148,12 @@ export function EmrailHero(props: EmrailHeroProps) {
             </Link>
 
             <h1 className='text-foreground text-[clamp(2.2rem,4.3vw,3.45rem)] leading-[1.08] font-semibold tracking-tight'>
-              {t('Direct AI infrastructure built for Claude Code')}
+              {t('Unified AI API gateway built for real workloads')}
             </h1>
 
             <p className='text-muted-foreground mt-5 max-w-xl text-base leading-relaxed sm:text-[17px]'>
               {t(
-                'Native Anthropic Messages, real upstream count_tokens passthrough, and transparent per-token billing behind a zero-downtime dual-node gateway.'
+                'One endpoint for Claude, OpenAI, and Gemini models with native protocol fidelity, real upstream count_tokens support, and transparent per-token billing.'
               )}
             </p>
 
@@ -256,10 +256,10 @@ export function EmrailHero(props: EmrailHeroProps) {
 
           <div className='px-5 py-4'>
             <p className='text-muted-foreground text-xs font-medium'>
-              {t('Deployment Architecture')}
+              {t('Service Continuity')}
             </p>
             <p className='text-foreground mt-1.5 text-sm font-semibold sm:text-base'>
-              {t('Zero-Downtime Rolling')}
+              {t('Seamless Updates')}
             </p>
           </div>
         </div>

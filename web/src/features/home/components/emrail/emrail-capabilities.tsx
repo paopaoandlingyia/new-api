@@ -37,17 +37,17 @@ interface CapabilityItem {
 const CAPABILITIES: CapabilityItem[] = [
   {
     icon: FlashIcon,
-    eyebrow: 'CLAUDE CODE',
-    title: 'Dedicated Claude Code & Compatible Routes',
+    eyebrow: 'ROUTE GROUPS',
+    title: 'Isolated Route Groups',
     description:
-      'Separate routing groups tailored for official Claude Code sessions and general Anthropic Messages clients with clear access boundaries.',
+      'Separate route groups for coding assistants and general API clients, with clear model access and pricing boundaries.',
   },
   {
     icon: CodeIcon,
     eyebrow: 'COUNT TOKENS',
     title: 'Native /v1/messages/count_tokens',
     description:
-      'Forwards token counting requests directly to supporting upstreams so Claude Code context budgeting uses real upstream counts.',
+      'Forwards token counting requests directly to supporting upstreams so context budgeting uses real upstream counts.',
   },
   {
     icon: Shield01Icon,
@@ -59,9 +59,9 @@ const CAPABILITIES: CapabilityItem[] = [
   {
     icon: ServerStack01Icon,
     eyebrow: 'HIGH AVAILABILITY',
-    title: 'Zero-Downtime Rolling Releases',
+    title: 'Seamless Rolling Updates',
     description:
-      'Dual-node upstream draining keeps active streaming responses running cleanly while updates roll across gateway instances.',
+      'Graceful rolling releases keep active streaming responses running cleanly during gateway updates.',
   },
   {
     icon: Activity01Icon,
@@ -75,7 +75,7 @@ const CAPABILITIES: CapabilityItem[] = [
     eyebrow: 'MULTI-PROTOCOL',
     title: 'Drop-In SDK & Client Compatibility',
     description:
-      'Point Claude Code, Cursor, Cherry Studio, or official Anthropic and OpenAI SDKs at one base URL with one API key.',
+      'Point official OpenAI, Anthropic, and Gemini SDKs—plus Claude Code, Cursor, or Cherry Studio—at one base URL with one API key.',
   },
 ]
 

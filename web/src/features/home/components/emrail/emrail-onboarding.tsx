@@ -116,7 +116,7 @@ export function EmrailOnboarding(props: EmrailOnboardingProps) {
             </h2>
             <p className='text-muted-foreground mt-2 text-sm leading-relaxed sm:text-base'>
               {t(
-                'Create your key in seconds and start routing Claude Code and API traffic through a clean, observable gateway.'
+                'Create your key in seconds and route your applications and coding tools through one clean, observable gateway.'
               )}
             </p>
           </div>

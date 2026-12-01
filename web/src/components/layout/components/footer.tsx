@@ -272,9 +272,7 @@ export function Footer(props: FooterProps) {
               </span>
             </Link>
             <p className='text-muted-foreground/70 mt-3 max-w-xs text-xs leading-relaxed'>
-              {t(
-                'Precision AI API gateway for Claude Code and production apps.'
-              )}
+              {t('Unified AI API gateway for developers and production apps.')}
             </p>
           </div>
 

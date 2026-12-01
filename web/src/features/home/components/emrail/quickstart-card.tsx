@@ -99,7 +99,7 @@ function buildSnippets(
 
 export function QuickstartCard(props: QuickstartCardProps) {
   const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState<SnippetTab>('claude-code')
+  const [activeTab, setActiveTab] = useState<SnippetTab>('anthropic')
 
   const snippets = useMemo(
     () => buildSnippets(props.baseUrl, props.sampleModel),
@@ -129,17 +129,17 @@ export function QuickstartCard(props: QuickstartCardProps) {
               aria-hidden='true'
             />
             <TabsList className='bg-background/80 border-border/60 h-7 border p-0.5'>
-              <TabsTrigger value='claude-code' className='px-2.5 text-xs'>
-                Claude Code
-              </TabsTrigger>
               <TabsTrigger value='anthropic' className='px-2.5 text-xs'>
                 Anthropic
               </TabsTrigger>
-              <TabsTrigger value='count-tokens' className='px-2.5 text-xs'>
-                count_tokens
-              </TabsTrigger>
               <TabsTrigger value='openai' className='px-2.5 text-xs'>
                 OpenAI
+              </TabsTrigger>
+              <TabsTrigger value='claude-code' className='px-2.5 text-xs'>
+                Claude Code
+              </TabsTrigger>
+              <TabsTrigger value='count-tokens' className='px-2.5 text-xs'>
+                count_tokens
               </TabsTrigger>
             </TabsList>
           </div>
@@ -155,7 +155,7 @@ export function QuickstartCard(props: QuickstartCardProps) {
           </CopyButton>
         </div>
 
-        {(['claude-code', 'anthropic', 'count-tokens', 'openai'] as const).map(
+        {(['anthropic', 'openai', 'claude-code', 'count-tokens'] as const).map(
           (tabKey) => (
             <TabsContent key={tabKey} value={tabKey} className='p-0'>
               <pre className='text-foreground/90 overflow-x-auto px-4 py-4 font-mono text-[12.5px] leading-6'>

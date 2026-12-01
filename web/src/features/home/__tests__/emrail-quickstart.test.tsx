@@ -38,6 +38,11 @@ describe('QuickstartCard', () => {
     )
 
     expect(
+      screen.getByText(/curl https:\/\/emrail\.cc\/v1\/messages/)
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Claude Code' }))
+    expect(
       screen.getByText(/export ANTHROPIC_BASE_URL="https:\/\/emrail\.cc"/)
     ).toBeInTheDocument()
 
