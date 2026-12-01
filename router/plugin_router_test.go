@@ -256,7 +256,7 @@ func TestWebCacheHeadersDoNotLeakOntoPluginRoutes(t *testing.T) {
 	assert.Empty(t, pluginResponse.Header().Get("Cache-Version"))
 
 	fallbackResponse := performPluginRequest(outer, http.MethodGet, "/unknown")
-	assert.Equal(t, "max-age=604800", fallbackResponse.Header().Get("Cache-Control"))
+	assert.Equal(t, "no-store, no-cache, must-revalidate, private, max-age=0", fallbackResponse.Header().Get("Cache-Control"))
 	assert.NotEmpty(t, fallbackResponse.Header().Get("Cache-Version"))
 }
 
