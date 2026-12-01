@@ -8,6 +8,14 @@ on:
         required: true
         default: main
         type: string
+      architecture:
+        description: Linux image architecture
+        required: true
+        default: amd64
+        type: choice
+        options:
+          - amd64
+          - arm64
 
 permissions:
   contents: read
@@ -15,8 +23,11 @@ permissions:
 
 jobs:
   build:
-    name: Build and push linux/amd64
-    runs-on: ubuntu-latest
+    name: Build and push linux/${{ inputs.architecture }}
+    runs-on: ${{ inputs.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    env:
+      TAG_SUFFIX: ${{ inputs.architecture == 'arm64' && '-arm64' || '' }}
+      CACHE_SCOPE: ${{ inputs.architecture == 'arm64' && 'personal-arm64' || 'buildkit' }}
 
     steps:
       - name: Check out source
@@ -53,21 +64,22 @@ jobs:
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           context: .
-          platforms: linux/amd64
+          platforms: linux/${{ inputs.architecture }}
           push: true
           build-args: |
             BUILD_COMMIT=${{ steps.version.outputs.commit_sha }}
           tags: |
-            ghcr.io/${{ github.repository }}:sha-${{ steps.version.outputs.short_sha }}
-            ghcr.io/${{ github.repository }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            ghcr.io/${{ github.repository }}:sha-${{ steps.version.outputs.short_sha }}${{ env.TAG_SUFFIX }}
+            ghcr.io/${{ github.repository }}:latest${{ env.TAG_SUFFIX }}
+          cache-from: type=gha,scope=${{ env.CACHE_SCOPE }}
+          cache-to: type=gha,mode=max,scope=${{ env.CACHE_SCOPE }}
 
       - name: Write image summary
         run: |
           echo "### Published image" >> "$GITHUB_STEP_SUMMARY"
           echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          echo "ghcr.io/${{ github.repository }}:sha-${{ steps.version.outputs.short_sha }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "ghcr.io/${{ github.repository }}:sha-${{ steps.version.outputs.short_sha }}${TAG_SUFFIX}" >> "$GITHUB_STEP_SUMMARY"
+          echo "ghcr.io/${{ github.repository }}:latest${TAG_SUFFIX}" >> "$GITHUB_STEP_SUMMARY"
           echo "Release version: ${{ steps.version.outputs.release_version }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Build commit: ${{ steps.version.outputs.commit_sha }}" >> "$GITHUB_STEP_SUMMARY"
           echo "${{ steps.build.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
