@@ -24,6 +24,10 @@ const (
 var batchUpdateStores []map[int]int
 var batchUpdateLocks []sync.Mutex
 
+// batchUpdateRunLock serializes flushes so a shutdown flush waits for a
+// periodic flush that is still writing its snapshot to the database.
+var batchUpdateRunLock sync.Mutex
+
 func init() {
 	for range BatchUpdateTypeCount {
 		batchUpdateStores = append(batchUpdateStores, make(map[int]int))
@@ -35,7 +39,7 @@ func InitBatchUpdater() {
 	gopool.Go(func() {
 		for {
 			time.Sleep(time.Duration(common.BatchUpdateInterval) * time.Second)
-			batchUpdate()
+			FlushBatchUpdates()
 		}
 	})
 }
@@ -61,7 +65,13 @@ func addNewRecord(type_ int, id int, value int) {
 	batchUpdateStores[type_][id] = sum
 }
 
-func batchUpdate() {
+// FlushBatchUpdates writes the accumulated quota, usage and request-count
+// deltas to the database. Call it once more on shutdown, after in-flight
+// requests have finished, so the last interval of charges is not lost.
+func FlushBatchUpdates() {
+	batchUpdateRunLock.Lock()
+	defer batchUpdateRunLock.Unlock()
+
 	// check if there's any data to update
 	hasData := false
 	for i := range BatchUpdateTypeCount {

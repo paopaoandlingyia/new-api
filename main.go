@@ -268,6 +268,11 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		common.SysError(common.LogText("server forced to shutdown: %v", err))
 	}
+	// Settled charges wait in memory for the next batch interval; write them
+	// before exiting so a restart does not drop them.
+	if common.BatchUpdateEnabled {
+		model.FlushBatchUpdates()
+	}
 	// 内存中的看板数据保存入库，避免重启丢失未落库数据 (issue #5679)
 	if common.DataExportEnabled {
 		model.SaveQuotaDataCache()
