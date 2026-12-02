@@ -19,8 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { EmrailMark } from '@/components/emrail-mark'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { isDefaultBrandLogo } from '@/lib/constants'
 
 type AuthLayoutProps = {
   children: React.ReactNode
@@ -29,6 +31,15 @@ type AuthLayoutProps = {
 export function AuthLayout({ children }: AuthLayoutProps) {
   const { t } = useTranslation()
   const { systemName, logo, loading } = useSystemConfig()
+  const brandMark = isDefaultBrandLogo(logo) ? (
+    <EmrailMark className='size-8' />
+  ) : (
+    <img
+      src={logo}
+      alt={t('Logo')}
+      className='size-8 rounded-full object-cover'
+    />
+  )
 
   return (
     <div className='relative grid h-svh max-w-none'>
@@ -40,11 +51,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           {loading ? (
             <Skeleton className='absolute inset-0 rounded-full' />
           ) : (
-            <img
-              src={logo}
-              alt={t('Logo')}
-              className='h-8 w-8 rounded-full object-cover'
-            />
+            brandMark
           )}
         </div>
         {loading ? (

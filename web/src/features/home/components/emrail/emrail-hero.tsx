@@ -16,239 +16,67 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import { Link } from '@tanstack/react-router'
+import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
-import { toIntlLocale } from '@/i18n/languages'
-import { formatNumber } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { CopyButton } from '@/components/copy-button'
+import { buttonVariants } from '@/components/ui/button'
+import { useStatus } from '@/hooks/use-status'
 
 import { EmrailBackdrop } from './emrail-backdrop'
-import { QuickstartCard } from './quickstart-card'
-import type { GatewayHealthTone } from './use-live-gateway-overview'
 
-interface EmrailHeroProps {
-  isAuthenticated: boolean
-  baseUrl: string
-  sampleModel: string
-  modelCount: number
-  groupCount: number
-  healthTone: GatewayHealthTone
-  unavailableCount: number
-  maintenanceCount: number
-}
-
-function getStatusBannerStyle(tone: GatewayHealthTone): {
-  dotClass: string
-  pingClass: string
-  pillClass: string
-} {
-  if (tone === 'unavailable') {
-    return {
-      dotClass: 'bg-destructive',
-      pingClass: 'bg-destructive/70',
-      pillClass:
-        'border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/10',
-    }
-  }
-  if (tone === 'maintenance') {
-    return {
-      dotClass: 'bg-warning',
-      pingClass: 'bg-warning/70',
-      pillClass:
-        'border-warning/35 bg-warning/10 text-warning-foreground dark:text-warning hover:bg-warning/15',
-    }
-  }
-  if (tone === 'operational') {
-    return {
-      dotClass: 'bg-success',
-      pingClass: 'bg-success/75',
-      pillClass:
-        'border-success/30 bg-success/8 text-success hover:bg-success/12',
-    }
-  }
-  return {
-    dotClass: 'bg-primary',
-    pingClass: 'bg-primary/70',
-    pillClass:
-      'border-primary/25 bg-primary/8 text-primary hover:bg-primary/12',
-  }
-}
-
-export function EmrailHero(props: EmrailHeroProps) {
-  const { t, i18n } = useTranslation()
-  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const statusStyle = getStatusBannerStyle(props.healthTone)
-
-  let statusLabel = t('Live Gateway Status')
-  if (props.healthTone === 'operational') {
-    statusLabel = t('All systems operational')
-  } else if (props.healthTone === 'unavailable') {
-    statusLabel = t('{{count}} groups are currently unavailable', {
-      count: props.unavailableCount,
-    })
-  } else if (props.healthTone === 'maintenance') {
-    statusLabel = t('{{count}} groups are under maintenance', {
-      count: props.maintenanceCount,
-    })
-  }
+export function EmrailHero({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const { t } = useTranslation()
+  const { status } = useStatus()
+  const configured =
+    typeof status?.server_address === 'string'
+      ? status.server_address.trim()
+      : ''
+  const baseUrl = (configured || window.location.origin).replace(/\/+$/, '')
 
   return (
-    <section className='relative isolate overflow-hidden border-b pt-24 pb-16 md:pt-32 md:pb-20'>
+    <section className='relative isolate grid min-h-[32rem] items-center overflow-hidden px-5 pt-24 pb-14 text-center sm:min-h-[clamp(34rem,72svh,46rem)] sm:px-8 sm:pt-28 sm:pb-20'>
       <EmrailBackdrop />
-
-      <div className='relative z-10 mx-auto max-w-6xl px-4 sm:px-6'>
-        <div className='grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-10'>
-          {/* Left column: Positioning & CTAs */}
-          <div className='flex flex-col items-start lg:col-span-6'>
-            <Link
-              to='/model-status'
-              className={cn(
-                'mb-6 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                statusStyle.pillClass
-              )}
-            >
-              <span className='relative flex size-2'>
-                <span
-                  className={cn(
-                    'absolute inline-flex size-full animate-ping rounded-full opacity-75',
-                    statusStyle.pingClass
-                  )}
-                />
-                <span
-                  className={cn(
-                    'relative inline-flex size-2 rounded-full',
-                    statusStyle.dotClass
-                  )}
-                />
-              </span>
-              <span>{statusLabel}</span>
-              <HugeiconsIcon
-                icon={ArrowRight01Icon}
-                className='size-3.5 opacity-75'
-                strokeWidth={2}
-                aria-hidden='true'
-              />
-            </Link>
-
-            <h1 className='text-foreground text-[clamp(2.2rem,4.3vw,3.45rem)] leading-[1.08] font-semibold tracking-tight'>
-              {t('Unified AI API gateway built for real workloads')}
-            </h1>
-
-            <p className='text-muted-foreground mt-5 max-w-xl text-base leading-relaxed sm:text-[17px]'>
-              {t(
-                'One endpoint for Claude, OpenAI, and Gemini models with native protocol fidelity, real upstream count_tokens support, and transparent per-token billing.'
-              )}
-            </p>
-
-            <div className='mt-8 flex flex-wrap items-center gap-3'>
-              <Button
-                size='lg'
-                className='h-11 gap-2 rounded-lg px-5 text-sm font-medium'
-                render={
-                  <Link
-                    to={props.isAuthenticated ? '/dashboard' : '/sign-up'}
-                  />
-                }
-              >
-                <span>
-                  {props.isAuthenticated
-                    ? t('Open Console')
-                    : t('Start Building')}
-                </span>
-                <HugeiconsIcon
-                  icon={ArrowRight01Icon}
-                  className='size-4'
-                  strokeWidth={2}
-                  aria-hidden='true'
-                />
-              </Button>
-
-              <Button
-                variant='outline'
-                size='lg'
-                className='h-11 rounded-lg px-5 text-sm font-medium'
-                render={<Link to='/pricing' />}
-              >
-                {t('Model Pricing')}
-              </Button>
-
-              <Button
-                variant='ghost'
-                size='lg'
-                className='text-muted-foreground hover:text-foreground h-11 rounded-lg px-4 text-sm font-medium'
-                render={<Link to='/model-status' />}
-              >
-                {t('Model Status')}
-              </Button>
-            </div>
-
-            <div className='text-muted-foreground mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs'>
-              <span className='font-mono'>/v1/messages</span>
-              <span aria-hidden='true' className='text-border'>
-                •
-              </span>
-              <span className='font-mono'>/v1/messages/count_tokens</span>
-              <span aria-hidden='true' className='text-border'>
-                •
-              </span>
-              <span className='font-mono'>/v1/responses</span>
-            </div>
-          </div>
-
-          {/* Right column: Copy-ready Quickstart Workbench */}
-          <div className='lg:col-span-6'>
-            <QuickstartCard
-              baseUrl={props.baseUrl}
-              sampleModel={props.sampleModel}
-            />
-          </div>
+      <div className='relative z-10 mx-auto flex w-full max-w-3xl min-w-0 flex-col items-center'>
+        <h1 className='text-foreground text-[clamp(2.75rem,6vw,5.25rem)] leading-[1.08] font-semibold tracking-tight text-balance'>
+          {t('Unified AI gateway')}
+        </h1>
+        <div className='bg-background/90 border-border/80 mt-8 inline-flex max-w-full items-center gap-3 rounded-lg border py-1 pr-1 pl-3.5 text-sm'>
+          <span className='text-muted-foreground shrink-0 text-xs'>
+            {t('Base URL')}
+          </span>
+          <code
+            className='text-foreground min-w-0 truncate font-mono'
+            title={baseUrl}
+          >
+            {baseUrl}
+          </code>
+          <CopyButton
+            value={baseUrl}
+            tooltip={t('Copy URL')}
+            className='size-9'
+          />
         </div>
 
-        {/* Live telemetry strip backed by real API counts */}
-        <div className='border-border/80 bg-card/70 mt-14 grid grid-cols-2 divide-x divide-y rounded-xl border backdrop-blur-sm sm:grid-cols-4 sm:divide-y-0'>
-          <div className='px-5 py-4'>
-            <p className='text-muted-foreground text-xs font-medium'>
-              {t('Catalog Models')}
-            </p>
-            <p className='text-foreground mt-1.5 font-mono text-2xl font-semibold tabular-nums'>
-              {props.modelCount > 0
-                ? formatNumber(props.modelCount, locale)
-                : '—'}
-            </p>
-          </div>
-
-          <div className='px-5 py-4'>
-            <p className='text-muted-foreground text-xs font-medium'>
-              {t('Published Route Groups')}
-            </p>
-            <p className='text-foreground mt-1.5 font-mono text-2xl font-semibold tabular-nums'>
-              {props.groupCount > 0
-                ? formatNumber(props.groupCount, locale)
-                : '—'}
-            </p>
-          </div>
-
-          <div className='px-5 py-4'>
-            <p className='text-muted-foreground text-xs font-medium'>
-              {t('Protocol Surface')}
-            </p>
-            <p className='text-foreground mt-1.5 text-sm font-semibold sm:text-base'>
-              Anthropic · OpenAI · Gemini
-            </p>
-          </div>
-
-          <div className='px-5 py-4'>
-            <p className='text-muted-foreground text-xs font-medium'>
-              {t('Service Continuity')}
-            </p>
-            <p className='text-foreground mt-1.5 text-sm font-semibold sm:text-base'>
-              {t('Seamless Updates')}
-            </p>
-          </div>
+        <div className='mt-7 flex flex-wrap justify-center gap-3'>
+          <Link
+            to={isAuthenticated ? '/dashboard' : '/sign-up'}
+            className={buttonVariants({ size: 'lg', className: 'rounded-lg' })}
+          >
+            {isAuthenticated ? t('Open Console') : t('Start Building')}
+            <ArrowRight aria-hidden='true' />
+          </Link>
+          <Link
+            to='/pricing'
+            className={buttonVariants({
+              variant: 'outline',
+              size: 'lg',
+              className: 'rounded-lg',
+            })}
+          >
+            {t('Model Pricing')}
+          </Link>
         </div>
       </div>
     </section>

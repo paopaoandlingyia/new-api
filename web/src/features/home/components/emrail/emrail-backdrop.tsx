@@ -16,286 +16,268 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useEffect, useRef } from 'react'
 
-const RAIL_COIL_TICKS = [
-  120, 210, 300, 390, 480, 570, 660, 750, 840, 930, 1020, 1110, 1200, 1290,
-]
+import {
+  BACKDROP_VIEWBOX,
+  ORBIT,
+  createArcRunners,
+  renderOrbitLightning,
+  stepArcRunners,
+  type OrbitPalette,
+  type RgbColor,
+} from './orbit-lightning'
 
-const RETICLE_POINTS = [
-  { x: 196, y: 148 },
-  { x: 644, y: 104 },
-  { x: 1120, y: 196 },
-  { x: 280, y: 492 },
-  { x: 896, y: 456 },
-  { x: 1260, y: 548 },
-]
+const FALLBACK_PRIMARY: RgbColor = [59, 130, 246]
+const FALLBACK_SECONDARY: RgbColor = [6, 182, 212]
 
-/**
- * Architectural electromagnetic-rail backdrop for the Emrail hero.
- * Uses pure SVG hairlines and CSS-animated rail pulses with reduced-motion fallback.
- */
+/** Theme colors may be oklch(); paint them once to read back plain RGB. */
+function resolveRgb(cssColor: string, fallback: RgbColor): RgbColor {
+  if (!cssColor) {
+    return fallback
+  }
+  const probe = document.createElement('canvas')
+  probe.width = 1
+  probe.height = 1
+  const ctx = probe.getContext('2d', { willReadFrequently: true })
+  if (!ctx) {
+    return fallback
+  }
+  ctx.fillStyle = cssColor
+  ctx.fillRect(0, 0, 1, 1)
+  const data = ctx.getImageData(0, 0, 1, 1).data
+  return [data[0], data[1], data[2]]
+}
+
+function readOrbitPalette(element: HTMLElement): OrbitPalette {
+  const styles = window.getComputedStyle(element)
+  const isDark = document.documentElement.classList.contains('dark')
+  return {
+    primary: resolveRgb(
+      styles.getPropertyValue('--primary').trim(),
+      FALLBACK_PRIMARY
+    ),
+    secondary: resolveRgb(
+      styles.getPropertyValue('--chart-2').trim(),
+      FALLBACK_SECONDARY
+    ),
+    isDark,
+  }
+}
+
 export function EmrailBackdrop() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) {
+      return
+    }
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      return
+    }
+
+    const motionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null
+
+    let reducedMotion = motionQuery?.matches ?? false
+    let palette = readOrbitPalette(canvas)
+    let runners = createArcRunners()
+    let width = 0
+    let height = 0
+    let dpr = 1
+    let rafId = 0
+    let lastTimestamp = 0
+
+    const drawCurrentFrame = (): void => {
+      if (width <= 0 || height <= 0) {
+        return
+      }
+      renderOrbitLightning(
+        ctx,
+        width,
+        height,
+        dpr,
+        runners,
+        palette,
+        !reducedMotion
+      )
+    }
+
+    const syncSize = (): void => {
+      const rect = canvas.getBoundingClientRect()
+      width = rect.width
+      height = rect.height
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.width = Math.max(1, Math.round(width * dpr))
+      canvas.height = Math.max(1, Math.round(height * dpr))
+      drawCurrentFrame()
+    }
+
+    const stopLoop = (): void => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+      lastTimestamp = 0
+    }
+
+    const tick = (timestamp: number): void => {
+      if (reducedMotion || document.hidden) {
+        stopLoop()
+        return
+      }
+      if (lastTimestamp === 0) {
+        lastTimestamp = timestamp
+      }
+      const dtMs = timestamp - lastTimestamp
+      lastTimestamp = timestamp
+      stepArcRunners(runners, dtMs)
+      drawCurrentFrame()
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    const startLoop = (): void => {
+      if (reducedMotion || document.hidden || rafId !== 0) {
+        return
+      }
+      lastTimestamp = 0
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    const handleVisibilityChange = (): void => {
+      if (document.hidden) {
+        stopLoop()
+      } else {
+        startLoop()
+      }
+    }
+
+    const handleMotionChange = (event: MediaQueryListEvent): void => {
+      reducedMotion = event.matches
+      if (reducedMotion) {
+        stopLoop()
+        runners = createArcRunners()
+        drawCurrentFrame()
+      } else {
+        runners = createArcRunners()
+        startLoop()
+      }
+    }
+
+    const themeObserver = new MutationObserver(() => {
+      palette = readOrbitPalette(canvas)
+      drawCurrentFrame()
+    })
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'data-theme', 'data-theme-preset'],
+    })
+
+    const resizeObserver =
+      typeof ResizeObserver === 'function' ? new ResizeObserver(syncSize) : null
+    resizeObserver?.observe(canvas)
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    motionQuery?.addEventListener('change', handleMotionChange)
+
+    syncSize()
+    if (!reducedMotion) {
+      startLoop()
+    }
+
+    return () => {
+      stopLoop()
+      themeObserver.disconnect()
+      resizeObserver?.disconnect()
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      motionQuery?.removeEventListener('change', handleMotionChange)
+    }
+  }, [])
+
   return (
     <div
       aria-hidden='true'
-      className='pointer-events-none absolute inset-0 z-0 overflow-hidden select-none'
+      className='emrail-field pointer-events-none absolute inset-0 overflow-hidden select-none'
     >
-      {/* Dual-pole electromagnetic field aura */}
-      <div
-        className='absolute inset-0'
-        style={{
-          backgroundImage: [
-            'radial-gradient(ellipse 55% 48% at 75% 32%, color-mix(in oklch, var(--primary) 20%, transparent) 0%, transparent 72%)',
-            'radial-gradient(ellipse 46% 42% at 15% 18%, color-mix(in oklch, var(--chart-2) 15%, transparent) 0%, transparent 72%)',
-            'radial-gradient(ellipse 40% 34% at 50% 96%, color-mix(in oklch, var(--primary) 10%, transparent) 0%, transparent 75%)',
-          ].join(', '),
-        }}
-      />
-
-      {/* Architectural coordinate grid */}
-      <div className='absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_82%_74%_at_52%_30%,black_25%,transparent_100%)] bg-[size:3.5rem_3.5rem] opacity-75 dark:opacity-35' />
-
-      {/* Parallel accelerator rails, magnetic flux contours, and gliding energy pulses */}
+      <div className='emrail-field-grid absolute inset-0' />
       <svg
-        viewBox='0 0 1440 760'
+        viewBox={`0 0 ${BACKDROP_VIEWBOX.width} ${BACKDROP_VIEWBOX.height}`}
         preserveAspectRatio='xMidYMid slice'
         fill='none'
-        xmlns='http://www.w3.org/2000/svg'
         className='absolute inset-0 size-full'
       >
         <defs>
           <linearGradient
-            id='emrail-track-fade'
-            x1='0%'
-            y1='0%'
-            x2='100%'
-            y2='0%'
+            id='emrail-rail-ink'
+            gradientUnits='userSpaceOnUse'
+            x1='40'
+            y1='332'
+            x2='1400'
+            y2='332'
           >
-            <stop offset='0%' stopColor='var(--primary)' stopOpacity='0' />
-            <stop offset='18%' stopColor='var(--primary)' stopOpacity='0.42' />
-            <stop offset='65%' stopColor='var(--chart-2)' stopOpacity='0.52' />
-            <stop offset='100%' stopColor='var(--primary)' stopOpacity='0' />
+            <stop stopColor='var(--chart-2)' stopOpacity='.78' />
+            <stop offset='.28' stopColor='var(--chart-2)' stopOpacity='.35' />
+            <stop offset='.54' stopColor='var(--primary)' stopOpacity='.17' />
+            <stop offset='.84' stopColor='var(--primary)' stopOpacity='.58' />
+            <stop offset='1' stopColor='var(--primary)' stopOpacity='.85' />
           </linearGradient>
-
-          <linearGradient
-            id='emrail-guide-fade'
-            x1='0%'
-            y1='0%'
-            x2='100%'
-            y2='0%'
-          >
-            <stop offset='0%' stopColor='var(--foreground)' stopOpacity='0' />
-            <stop
-              offset='20%'
-              stopColor='var(--foreground)'
-              stopOpacity='0.14'
-            />
-            <stop
-              offset='78%'
-              stopColor='var(--foreground)'
-              stopOpacity='0.18'
-            />
-            <stop offset='100%' stopColor='var(--foreground)' stopOpacity='0' />
-          </linearGradient>
-
-          <linearGradient
-            id='emrail-pulse-beam'
-            x1='0%'
-            y1='0%'
-            x2='100%'
-            y2='0%'
-          >
-            <stop offset='0%' stopColor='var(--chart-2)' stopOpacity='0.18' />
-            <stop offset='60%' stopColor='var(--primary)' stopOpacity='0.95' />
-            <stop offset='100%' stopColor='var(--primary)' stopOpacity='1' />
-          </linearGradient>
-
-          <filter
-            id='emrail-pulse-glow'
-            x='-20%'
-            y='-20%'
-            width='140%'
-            height='140%'
-          >
-            <feGaussianBlur stdDeviation='3.5' result='blur' />
-            <feMerge>
-              <feMergeNode in='blur' />
-              <feMergeNode in='SourceGraphic' />
-            </feMerge>
-          </filter>
+          <ellipse
+            id='emrail-orbit'
+            cx={ORBIT.cx}
+            cy={ORBIT.cy}
+            rx={ORBIT.rx}
+            ry={ORBIT.ry}
+          />
         </defs>
 
-        {/* Magnetic flux contours centered around the accelerator focal zone */}
         <g
-          className='stroke-primary/22 dark:stroke-primary/28'
-          strokeWidth='1.15'
-          strokeDasharray='5 7'
+          transform={`rotate(${ORBIT.rotationDeg} ${ORBIT.cx} ${ORBIT.cy})`}
+          stroke='url(#emrail-rail-ink)'
         >
           <ellipse
-            cx='1040'
-            cy='275'
-            rx='175'
-            ry='82'
-            transform='rotate(-11 1040 275)'
+            cx={ORBIT.cx}
+            cy={ORBIT.cy}
+            rx='778'
+            ry='234'
+            strokeDasharray='2 8'
+            opacity='.55'
           />
           <ellipse
-            cx='1040'
-            cy='275'
-            rx='305'
-            ry='144'
-            transform='rotate(-11 1040 275)'
+            cx={ORBIT.cx}
+            cy={ORBIT.cy}
+            rx='709'
+            ry='195'
+            strokeWidth='.85'
+          />
+          <use href='#emrail-orbit' strokeWidth='1.4' />
+          <use href='#emrail-orbit' strokeWidth='10' opacity='.07' />
+          <ellipse
+            cx={ORBIT.cx}
+            cy={ORBIT.cy}
+            rx='666'
+            ry='169'
+            strokeWidth='.85'
           />
           <ellipse
-            cx='1040'
-            cy='275'
-            rx='445'
-            ry='212'
-            transform='rotate(-11 1040 275)'
+            cx={ORBIT.cx}
+            cy={ORBIT.cy}
+            rx='657'
+            ry='164'
+            strokeDasharray='1 9'
+            opacity='.58'
           />
-        </g>
-
-        {/* Primary diagonal electromagnetic rail pair */}
-        <g transform='rotate(-11 720 330)'>
-          {/* Outer structural guide rails */}
-          <line
-            x1='-80'
-            y1='240'
-            x2='1520'
-            y2='240'
-            stroke='url(#emrail-guide-fade)'
-            strokeWidth='1'
-          />
-          <line
-            x1='-80'
-            y1='296'
-            x2='1520'
-            y2='296'
-            stroke='url(#emrail-guide-fade)'
-            strokeWidth='1'
-          />
-
-          {/* Energized twin conductive rails */}
-          <line
-            x1='-80'
-            y1='256'
-            x2='1520'
-            y2='256'
-            stroke='url(#emrail-track-fade)'
-            strokeWidth='1.5'
-          />
-          <line
-            x1='-80'
-            y1='280'
-            x2='1520'
-            y2='280'
-            stroke='url(#emrail-track-fade)'
-            strokeWidth='1.5'
-          />
-
-          {/* Accelerator coil tick marks along the barrel */}
-          {RAIL_COIL_TICKS.map((x) => (
-            <g key={x}>
-              <line
-                x1={x}
-                y1='248'
-                x2={x}
-                y2='288'
-                className='stroke-primary/25 dark:stroke-primary/35'
-                strokeWidth='1'
-              />
-              <circle
-                cx={x}
-                cy='256'
-                r='1.75'
-                className='fill-primary/35 dark:fill-primary/50'
-              />
-              <circle
-                cx={x}
-                cy='280'
-                r='1.75'
-                className='fill-primary/35 dark:fill-primary/50'
-              />
-            </g>
-          ))}
-
-          {/* Animated electromagnetic pulse packets gliding along the rail */}
-          <line
-            x1='-80'
-            y1='268'
-            x2='1520'
-            y2='268'
-            stroke='url(#emrail-pulse-beam)'
-            strokeWidth='2.75'
-            strokeLinecap='round'
-            filter='url(#emrail-pulse-glow)'
-            className='emrail-pulse-track emrail-pulse-fast'
-          />
-          <line
-            x1='-80'
-            y1='256'
-            x2='1520'
-            y2='256'
-            stroke='url(#emrail-pulse-beam)'
-            strokeWidth='1.75'
-            strokeLinecap='round'
-            className='emrail-pulse-track emrail-pulse-slow opacity-85'
-          />
-        </g>
-
-        {/* Secondary lower horizontal return rail */}
-        <g>
-          <line
-            x1='0'
-            y1='596'
-            x2='1440'
-            y2='596'
-            stroke='url(#emrail-guide-fade)'
-            strokeWidth='1'
-          />
-          <line
-            x1='0'
-            y1='608'
-            x2='1440'
-            y2='608'
-            stroke='url(#emrail-track-fade)'
-            strokeWidth='1.25'
-          />
-          <line
-            x1='0'
-            y1='608'
-            x2='1440'
-            y2='608'
-            stroke='url(#emrail-pulse-beam)'
-            strokeWidth='2.25'
-            strokeLinecap='round'
-            filter='url(#emrail-pulse-glow)'
-            className='emrail-pulse-track emrail-pulse-medium opacity-80'
-          />
-        </g>
-
-        {/* Precision engineering crosshair reticles */}
-        <g
-          className='stroke-foreground/22 dark:stroke-primary/40'
-          strokeWidth='1.1'
-        >
-          {RETICLE_POINTS.map((point) => (
-            <g key={`${point.x}-${point.y}`}>
-              <line
-                x1={point.x - 6}
-                y1={point.y}
-                x2={point.x + 6}
-                y2={point.y}
-              />
-              <line
-                x1={point.x}
-                y1={point.y - 6}
-                x2={point.x}
-                y2={point.y + 6}
-              />
-            </g>
-          ))}
         </g>
       </svg>
+      <canvas
+        ref={canvasRef}
+        data-emrail-lightning=''
+        className='absolute inset-0 size-full'
+      />
     </div>
   )
 }

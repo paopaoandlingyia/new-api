@@ -26,11 +26,7 @@ import { useTheme } from '@/context/theme-provider'
 import { isLikelyHtml } from '@/lib/content-format'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { EmrailCapabilities } from './components/emrail/emrail-capabilities'
 import { EmrailHero } from './components/emrail/emrail-hero'
-import { EmrailLiveCatalog } from './components/emrail/emrail-live-catalog'
-import { EmrailOnboarding } from './components/emrail/emrail-onboarding'
-import { useLiveGatewayOverview } from './components/emrail/use-live-gateway-overview'
 import { useHomePageContent } from './hooks'
 
 export function Home() {
@@ -40,7 +36,6 @@ export function Home() {
   const user = useAuthStore((state) => state.auth.user)
   const isAuthenticated = Boolean(user)
   const { content, isLoaded, isUrl } = useHomePageContent()
-  const overview = useLiveGatewayOverview()
 
   const syncIframePreferences = useCallback(() => {
     try {
@@ -117,31 +112,10 @@ export function Home() {
     )
   }
 
-  const sampleModel =
-    overview.featuredModels[0]?.model_name || 'claude-sonnet-4-5'
-
   return (
     <PublicLayout showMainContainer={false}>
       <main>
-        <EmrailHero
-          isAuthenticated={isAuthenticated}
-          baseUrl={overview.baseUrl}
-          sampleModel={sampleModel}
-          modelCount={overview.models.length}
-          groupCount={overview.groups.length}
-          healthTone={overview.health.tone}
-          unavailableCount={overview.health.unavailable}
-          maintenanceCount={overview.health.maintenance}
-        />
-        <EmrailCapabilities />
-        <EmrailLiveCatalog
-          groups={overview.groups}
-          featuredModels={overview.featuredModels}
-          totalModelCount={overview.models.length}
-          isLoadingStatus={overview.isLoadingStatus}
-          isLoadingPricing={overview.isLoadingPricing}
-        />
-        <EmrailOnboarding isAuthenticated={isAuthenticated} />
+        <EmrailHero isAuthenticated={isAuthenticated} />
       </main>
       <Footer />
     </PublicLayout>
