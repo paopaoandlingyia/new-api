@@ -215,6 +215,26 @@ func main() {
 		common.SysError(common.LogText("start pyroscope error : %v", err))
 	}
 
+	var internalStatsSrv *http.Server
+	if internalStatsAddr := strings.TrimSpace(os.Getenv("INTERNAL_STATS_ADDR")); internalStatsAddr != "" {
+		internalStatsSrv, err = middleware.NewInternalStatsServer(internalStatsAddr)
+		if err != nil {
+			common.FatalLog(common.LogText("failed to configure internal stats server: %s", err.Error()))
+			return
+		}
+		internalStatsLn, listenErr := net.Listen("tcp", internalStatsSrv.Addr)
+		if listenErr != nil {
+			common.FatalLog(common.LogText("failed to listen on internal stats address %s: %s", internalStatsSrv.Addr, listenErr.Error()))
+			return
+		}
+		common.SysLog(common.LogText("internal stats server listening on %s", internalStatsSrv.Addr))
+		go func() {
+			if serveErr := internalStatsSrv.Serve(internalStatsLn); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+				common.SysError(common.LogText("internal stats server error: %s", serveErr.Error()))
+			}
+		}()
+	}
+
 	// Initialize HTTP server
 	server := gin.New()
 	if err := middleware.ConfigureTrustedProxies(server); err != nil {
@@ -267,6 +287,12 @@ func main() {
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		common.SysError(common.LogText("server forced to shutdown: %v", err))
+	}
+	if err := middleware.WaitForActiveConnections(ctx); err != nil {
+		common.SysError(common.LogText("active connections did not finish before shutdown timeout: %v", err))
+	}
+	if internalStatsSrv != nil {
+		_ = internalStatsSrv.Close()
 	}
 	// Settled charges wait in memory for the next batch interval; write them
 	// before exiting so a restart does not drop them.

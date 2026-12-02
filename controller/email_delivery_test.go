@@ -9,14 +9,20 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/system_setting"
+	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
+	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -311,7 +317,7 @@ func TestPasswordResetUsesStoredEmailAndSingleUseToken(t *testing.T) {
 		delivered = append(delivered, deliveredEmail{To: body.To, HTML: body.HTML})
 		if failDelivery {
 			if replacementCode != "" {
-				common.RegisterVerificationCodeWithKey(model.NormalizeEmail(victim.Email), replacementCode, common.PasswordResetPurpose)
+				require.NoError(t, common.RegisterVerificationCodeWithKey(model.NormalizeEmail(victim.Email), replacementCode, common.PasswordResetPurpose))
 			}
 			return &http.Response{StatusCode: http.StatusInternalServerError, Body: io.NopCloser(strings.NewReader(`{"message":"smtp down"}`)), Header: make(http.Header)}, nil
 		}
@@ -398,10 +404,144 @@ func TestPasswordResetUsesStoredEmailAndSingleUseToken(t *testing.T) {
 	// 7. Expired token is rejected and cleared.
 	failDelivery = false
 	common.VerificationValidMinutes = 0
-	common.RegisterVerificationCodeWithKey("victim+tag@example.com", "expired-token-value", common.PasswordResetPurpose)
+	require.NoError(t, common.RegisterVerificationCodeWithKey("victim+tag@example.com", "expired-token-value", common.PasswordResetPurpose))
 	resp = httptest.NewRecorder()
 	ctx, _ = gin.CreateTestContext(resp)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(`{"email":"victim+tag@example.com","token":"expired-token-value"}`))
 	ResetPassword(ctx)
 	assert.Contains(t, resp.Body.String(), `"success":false`)
+}
+
+func TestVerificationCodesUseRedisWhenEnabledAndRegisterConsumesCode(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.Token{}))
+
+	prevDB := model.DB
+	prevRedisEnabled, prevRDB := common.RedisEnabled, common.RDB
+	prevValidMinutes := common.VerificationValidMinutes
+	prevRegisterEnabled := common.RegisterEnabled
+	prevPasswordRegisterEnabled := common.PasswordRegisterEnabled
+	prevEmailVerificationEnabled := common.EmailVerificationEnabled
+	prevGenerateDefaultToken := constant.GenerateDefaultToken
+	model.DB = db
+	common.RedisEnabled = true
+	common.RDB = rdb
+	common.VerificationValidMinutes = 10
+	common.RegisterEnabled = true
+	common.PasswordRegisterEnabled = true
+	common.EmailVerificationEnabled = true
+	constant.GenerateDefaultToken = false
+	t.Cleanup(func() {
+		model.DB = prevDB
+		common.RedisEnabled = prevRedisEnabled
+		common.RDB = prevRDB
+		common.VerificationValidMinutes = prevValidMinutes
+		common.RegisterEnabled = prevRegisterEnabled
+		common.PasswordRegisterEnabled = prevPasswordRegisterEnabled
+		common.EmailVerificationEnabled = prevEmailVerificationEnabled
+		constant.GenerateDefaultToken = prevGenerateDefaultToken
+	})
+
+	require.NoError(t, db.Create(&model.User{
+		Username: "takenuser",
+		Email:    "taken@example.com",
+		Password: "hashed-password",
+		Status:   common.UserStatusEnabled,
+	}).Error)
+
+	// 1. Registering a code writes only a hash into Redis with TTL and isolates purposes.
+	const email = "newuser@example.com"
+	const regCode = "123456"
+	const resetCode = "abcdef1234567890"
+	require.NoError(t, common.RegisterVerificationCodeWithKey(email, regCode, common.EmailVerificationPurpose))
+	require.NoError(t, common.RegisterVerificationCodeWithKey(email, resetCode, common.PasswordResetPurpose))
+
+	storedReg, err := mr.Get("verification:v:" + email)
+	require.NoError(t, err)
+	assert.NotEqual(t, regCode, storedReg, "raw verification code must not be stored in Redis")
+	assert.Len(t, storedReg, 64)
+	assert.Greater(t, mr.TTL("verification:v:"+email), 9*time.Minute)
+
+	// Purpose isolation and wrong-code non-consumption.
+	assert.False(t, common.VerifyCodeWithKey(email, resetCode, common.EmailVerificationPurpose))
+	assert.False(t, common.ConsumeCodeWithKey(email, "wrong", common.EmailVerificationPurpose))
+	assert.True(t, common.VerifyCodeWithKey(email, regCode, common.EmailVerificationPurpose))
+
+	// 2. Taken username must not consume the email code, so the user can retry with another username.
+	resp := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(resp)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/register",
+		strings.NewReader(`{"username":"takenuser","password":"Password123!","email":"`+email+`","verification_code":"`+regCode+`"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	Register(ctx)
+	assert.Contains(t, resp.Body.String(), `"success":false`)
+	assert.True(t, common.VerifyCodeWithKey(email, regCode, common.EmailVerificationPurpose))
+
+	// 3. Successful registration consumes the code atomically; replaying it fails.
+	resp = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(resp)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/register",
+		strings.NewReader(`{"username":"freshuser","password":"Password123!","email":"`+email+`","verification_code":"`+regCode+`"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	Register(ctx)
+	require.Equal(t, http.StatusOK, resp.Code)
+	assert.Contains(t, resp.Body.String(), `"success":true`)
+	assert.False(t, mr.Exists("verification:v:"+email))
+	assert.False(t, common.VerifyCodeWithKey(email, regCode, common.EmailVerificationPurpose))
+
+	// 4. Concurrent atomic consume lets exactly one caller succeed.
+	const raceCode = "654321"
+	require.NoError(t, common.RegisterVerificationCodeWithKey("race@example.com", raceCode, common.EmailVerificationPurpose))
+	var wins atomic.Int32
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if common.ConsumeCodeWithKey("race@example.com", raceCode, common.EmailVerificationPurpose) {
+				wins.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	assert.Equal(t, int32(1), wins.Load())
+
+	// 5. Expiry removes the code in Redis.
+	mr.FastForward(11 * time.Minute)
+	assert.False(t, common.VerifyCodeWithKey(email, resetCode, common.PasswordResetPurpose))
+	assert.False(t, common.ConsumeCodeWithKey(email, resetCode, common.PasswordResetPurpose))
+
+	// 6. Redis failure fails closed without falling back to local memory or sending mail.
+	sentMails := 0
+	configureEmailDelivery(t, map[string]string{
+		"EmailProvider": "resend",
+		"ResendApiKey":  "test-key",
+		"ResendFrom":    "sender@example.com",
+	})
+	http.DefaultTransport = emailHTTPTransport(func(request *http.Request) (*http.Response, error) {
+		sentMails++
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"id":"email-1"}`)), Header: make(http.Header)}, nil
+	})
+	mr.Close()
+
+	resp = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(resp)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/verification?email="+url.QueryEscape("outage@example.com"), nil)
+	SendEmailVerification(ctx)
+	assert.Contains(t, resp.Body.String(), `"success":false`)
+	assert.Equal(t, 0, sentMails)
+	assert.False(t, common.VerifyCodeWithKey("outage@example.com", "any", common.EmailVerificationPurpose))
+
+	// Password reset keeps non-enumerating 200 response on Redis failure and skips mail delivery.
+	resp = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(resp)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/reset_password?email="+url.QueryEscape("taken@example.com"), nil)
+	SendPasswordResetEmail(ctx)
+	require.Equal(t, http.StatusOK, resp.Code)
+	assert.Contains(t, resp.Body.String(), `"success":true`)
+	assert.Equal(t, 0, sentMails)
 }
