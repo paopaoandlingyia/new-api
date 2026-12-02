@@ -27,6 +27,7 @@ export type GroupStatusItem = {
   updated_at?: number
   models: string[]
   automated?: boolean
+  cache_read_rate_24h?: number
 }
 
 export type GroupStatusResponse = {

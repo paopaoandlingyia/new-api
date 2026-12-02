@@ -402,7 +402,10 @@ export function ModelStatus() {
   )
 }
 
-function GroupStatusCard(props: { group: GroupStatusItem; locale: string }) {
+export function GroupStatusCard(props: {
+  group: GroupStatusItem
+  locale: string
+}) {
   const { t } = useTranslation()
   const updatedAt = formatGroupStatusUpdatedAt(
     props.group.updated_at,
@@ -444,6 +447,19 @@ function GroupStatusCard(props: { group: GroupStatusItem; locale: string }) {
       </CardHeader>
 
       <CardContent className='flex flex-col gap-3'>
+        <dl className='flex items-baseline justify-between gap-3 text-xs'>
+          <dt className='text-muted-foreground'>
+            {t('Cached share of input tokens (24h)')}
+          </dt>
+          <dd className='font-medium tabular-nums'>
+            {props.group.cache_read_rate_24h == null
+              ? t('No data')
+              : new Intl.NumberFormat(props.locale, {
+                  style: 'percent',
+                  maximumFractionDigits: 1,
+                }).format(props.group.cache_read_rate_24h)}
+          </dd>
+        </dl>
         {props.group.message ? (
           <div className='border-border/70 bg-muted/45 text-foreground/90 rounded-lg border px-3 py-2 text-xs leading-relaxed'>
             {props.group.message}

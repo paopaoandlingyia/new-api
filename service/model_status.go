@@ -17,14 +17,15 @@ import (
 )
 
 type GroupStatus struct {
-	GroupName   string   `json:"group_name"`
-	Description string   `json:"description,omitempty"`
-	Enabled     bool     `json:"enabled"`
-	Status      string   `json:"status"`
-	Message     string   `json:"message,omitempty"`
-	UpdatedAt   int64    `json:"updated_at,omitempty"`
-	Models      []string `json:"models"`
-	Automated   bool     `json:"automated,omitempty"`
+	GroupName        string   `json:"group_name"`
+	Description      string   `json:"description,omitempty"`
+	Enabled          bool     `json:"enabled"`
+	Status           string   `json:"status"`
+	Message          string   `json:"message,omitempty"`
+	UpdatedAt        int64    `json:"updated_at,omitempty"`
+	Models           []string `json:"models"`
+	Automated        bool     `json:"automated,omitempty"`
+	CacheReadRate24h *float64 `json:"cache_read_rate_24h,omitempty"`
 }
 
 type GroupAvailabilitySummary struct {
@@ -48,7 +49,15 @@ func GetPublishedGroupStatuses(usableGroups map[string]string) ([]GroupStatus, e
 	if err != nil {
 		return nil, err
 	}
-	return mergeGroupStatuses(model.GetPricing(), usableGroups, groups, false), nil
+	statuses := mergeGroupStatuses(model.GetPricing(), usableGroups, groups, false)
+	if snapshot := groupCacheReadRates.Load(); snapshot != nil && time.Since(snapshot.end) < 2*time.Minute {
+		for i, status := range statuses {
+			if rate, ok := snapshot.rates[status.GroupName]; ok {
+				statuses[i].CacheReadRate24h = &rate
+			}
+		}
+	}
+	return statuses, nil
 }
 
 func GetManagedGroupStatuses() ([]GroupStatus, error) {
