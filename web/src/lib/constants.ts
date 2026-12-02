@@ -23,6 +23,7 @@ For commercial licensing, please contact support@quantumnous.com
 // System Configuration Defaults
 export const DEFAULT_SYSTEM_NAME = 'EmRail'
 export const DEFAULT_LOGO = '/logo.png'
+export const DEFAULT_FAVICON_URL = '/favicon.svg?v=double-slash'
 
 export function isDefaultBrandLogo(logo?: string | null): boolean {
   const trimmed = logo?.trim()

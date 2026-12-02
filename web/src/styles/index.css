@@ -467,18 +467,17 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
+body:not([data-theme-preset]) .emrail-field {
+  --primary: var(--emrail-orange);
+  --chart-2: #777970;
+}
+
 .emrail-field {
-  background:
-    radial-gradient(
-      ellipse at 9% 76%,
-      color-mix(in oklch, var(--chart-2) 18%, transparent),
-      transparent 41%
-    ),
-    radial-gradient(
-      ellipse at 89% 23%,
-      color-mix(in oklch, var(--primary) 20%, transparent),
-      transparent 43%
-    );
+  background: radial-gradient(
+    ellipse at 87% 24%,
+    color-mix(in srgb, var(--primary) 5%, transparent),
+    transparent 49%
+  );
 }
 
 .emrail-field-grid {
@@ -489,5 +488,5 @@ For commercial licensing, please contact support@quantumnous.com
   );
   background-size: 20px 20px;
   mask-image: radial-gradient(ellipse at center, transparent 19%, black 80%);
-  opacity: 0.22;
+  opacity: 0.14;
 }

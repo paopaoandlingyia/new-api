@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { afterEach, expect, it } from 'vitest'
 
+import { DEFAULT_FAVICON_URL } from '@/lib/constants'
 import { applyFaviconToDom } from '@/lib/dom-utils'
 
 const iconSelector = 'link[rel~="icon"]'
@@ -34,7 +35,7 @@ it.each(['', '/logo.png'])(
 
     const icons = document.head.querySelectorAll(iconSelector)
     expect(icons).toHaveLength(1)
-    expect(icons[0]).toHaveAttribute('href', '/favicon.svg')
+    expect(icons[0]).toHaveAttribute('href', DEFAULT_FAVICON_URL)
   }
 )
 

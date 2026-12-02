@@ -24,7 +24,6 @@ import { Footer } from '@/components/layout/components/footer'
 import { RichContent } from '@/components/rich-content'
 import { useTheme } from '@/context/theme-provider'
 import { isLikelyHtml } from '@/lib/content-format'
-import { useAuthStore } from '@/stores/auth-store'
 
 import { EmrailHero } from './components/emrail/emrail-hero'
 import { useHomePageContent } from './hooks'
@@ -33,8 +32,6 @@ export function Home() {
   const { i18n, t } = useTranslation()
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const { resolvedTheme } = useTheme()
-  const user = useAuthStore((state) => state.auth.user)
-  const isAuthenticated = Boolean(user)
   const { content, isLoaded, isUrl } = useHomePageContent()
 
   const syncIframePreferences = useCallback(() => {
@@ -115,7 +112,7 @@ export function Home() {
   return (
     <PublicLayout showMainContainer={false}>
       <main>
-        <EmrailHero isAuthenticated={isAuthenticated} />
+        <EmrailHero />
       </main>
       <Footer />
     </PublicLayout>

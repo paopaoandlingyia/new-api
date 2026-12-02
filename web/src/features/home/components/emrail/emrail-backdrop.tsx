@@ -28,8 +28,8 @@ import {
   type RgbColor,
 } from './orbit-lightning'
 
-const FALLBACK_PRIMARY: RgbColor = [59, 130, 246]
-const FALLBACK_SECONDARY: RgbColor = [6, 182, 212]
+const FALLBACK_PRIMARY: RgbColor = [255, 104, 54]
+const FALLBACK_SECONDARY: RgbColor = [119, 121, 112]
 
 /** Theme colors may be oklch(); paint them once to read back plain RGB. */
 function resolveRgb(cssColor: string, fallback: RgbColor): RgbColor {
@@ -175,7 +175,11 @@ export function EmrailBackdrop() {
     })
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['class', 'style', 'data-theme', 'data-theme-preset'],
+      attributeFilter: ['class', 'style', 'data-theme'],
+    })
+    themeObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-theme-preset'],
     })
 
     const resizeObserver =

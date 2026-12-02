@@ -49,8 +49,8 @@ export function EmrailMark(props: EmrailMarkProps) {
           y2='20'
           gradientUnits='userSpaceOnUse'
         >
-          <stop offset='0%' stopColor='var(--primary)' />
-          <stop offset='100%' stopColor='var(--chart-2)' />
+          <stop offset='0%' stopColor='var(--emrail-orange)' />
+          <stop offset='100%' stopColor='var(--emrail-orange-light)' />
         </linearGradient>
       </defs>
       <path d='M11 9.5H31L27.5 14.5H11V9.5Z' className='fill-foreground' />

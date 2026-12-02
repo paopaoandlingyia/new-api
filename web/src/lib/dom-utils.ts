@@ -16,11 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { isDefaultBrandLogo } from '@/lib/constants'
+import { DEFAULT_FAVICON_URL, isDefaultBrandLogo } from '@/lib/constants'
 
 export function applyFaviconToDom(logo: string) {
   if (typeof document === 'undefined') return
-  const url = isDefaultBrandLogo(logo) ? '/favicon.svg' : logo
+  const url = isDefaultBrandLogo(logo) ? DEFAULT_FAVICON_URL : logo
   try {
     const next = new URL(url, window.location.href).href
     const existing =

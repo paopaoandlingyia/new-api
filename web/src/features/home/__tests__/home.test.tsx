@@ -17,17 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from '@tanstack/react-router'
 import { cleanup, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { DEFAULT_SYSTEM_NAME } from '@/lib/constants'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
 
 import { EmrailBackdrop } from '../components/emrail/emrail-backdrop'
@@ -188,59 +181,30 @@ it('skips the animation loop when prefers-reduced-motion is enabled', () => {
   vi.unstubAllGlobals()
 })
 
-function renderHome(isAuthenticated: boolean, serverAddress: string) {
-  const client = new QueryClient()
-  client.setQueryData(STATUS_QUERY_KEY, { server_address: serverAddress })
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routeTree: createRootRoute({
-      component: () => <EmrailHero isAuthenticated={isAuthenticated} />,
-    }),
-  })
-  return render(
-    <QueryClientProvider client={client}>
-      <TooltipProvider>
-        <RouterProvider router={router} />
-      </TooltipProvider>
-    </QueryClientProvider>
-  )
-}
+it.each([undefined, 'Test Gateway'])(
+  'shows only the brand name in the hero for configured site name %s',
+  (systemName) => {
+    const client = new QueryClient()
+    client.setQueryData(STATUS_QUERY_KEY, {
+      system_name: systemName,
+      server_address: 'https://gateway.example',
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <EmrailHero />
+      </QueryClientProvider>
+    )
 
-it('lets visitors copy the configured API address and reach sign-up or pricing', async () => {
-  const user = userEvent.setup()
-  renderHome(false, 'https://gateway.example/')
-
-  expect(
-    await screen.findByRole('link', { name: 'Start Building' })
-  ).toHaveAttribute('href', '/sign-up')
-  expect(screen.getByRole('link', { name: 'Model Pricing' })).toHaveAttribute(
-    'href',
-    '/pricing'
-  )
-  expect(screen.getByText('https://gateway.example')).toBeVisible()
-  expect(screen.queryByText(/Claude.*OpenAI.*Gemini/i)).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Copy URL' }))
-  expect(await navigator.clipboard.readText()).toBe('https://gateway.example')
-})
-
-it('opens the console for a signed-in user and uses the site origin without a configured address', async () => {
-  renderHome(true, '')
-
-  expect(
-    await screen.findByRole('link', { name: 'Open Console' })
-  ).toHaveAttribute('href', '/dashboard')
-  expect(screen.getByText(window.location.origin)).toBeVisible()
-})
-
-it('keeps keyboard focus on the homepage actions when the decorative backdrop is present', async () => {
-  const user = userEvent.setup()
-  renderHome(false, 'https://gateway.example')
-  const copyAddress = await screen.findByRole('button', { name: 'Copy URL' })
-
-  await user.tab()
-  expect(copyAddress).toHaveFocus()
-  await user.tab()
-  expect(screen.getByRole('link', { name: 'Start Building' })).toHaveFocus()
-  await user.tab()
-  expect(screen.getByRole('link', { name: 'Model Pricing' })).toHaveFocus()
-})
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: systemName ?? DEFAULT_SYSTEM_NAME,
+      })
+    ).toBeVisible()
+    expect(
+      screen.queryByText('https://gateway.example')
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  }
+)

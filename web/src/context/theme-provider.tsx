@@ -25,6 +25,7 @@ import {
   useState,
 } from 'react'
 
+import { useThemeColor } from '@/lib/theme-color'
 import {
   readThemePreference,
   THEME_STORAGE_KEYS,
@@ -102,6 +103,15 @@ export function ThemeProvider({
 
     return () => mediaQuery.removeEventListener('change', applyTheme)
   }, [theme])
+
+  const background = useThemeColor('--background')
+  useEffect(() => {
+    if (background) {
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', background)
+    }
+  }, [background])
 
   const setTheme = useCallback(
     (theme: Theme) => {
