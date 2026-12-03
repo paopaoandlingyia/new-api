@@ -36,8 +36,7 @@ import { SystemUpdateDialog } from './system-update-dialog'
 import { useSystemUpdate } from './use-system-update'
 
 type SystemUpdateActionProps = {
-  /** Version labels expand when the header's system-brand container has room. */
-  presentation?: 'action' | 'version'
+  presentation?: 'action' | 'icon'
   compact?: boolean
 }
 
@@ -54,8 +53,7 @@ function AdminSystemUpdateAction(props: SystemUpdateActionProps) {
   const update = useSystemUpdate()
   const [open, setOpen] = useState(false)
   const compact = props.compact ?? true
-  const versionPresentation = props.presentation === 'version'
-  const version = update.currentVersion?.trim() || t('Unknown version')
+  const iconOnly = props.presentation === 'icon'
   const label = update.shouldNotify
     ? t('Update available')
     : t('Check for updates')
@@ -68,10 +66,10 @@ function AdminSystemUpdateAction(props: SystemUpdateActionProps) {
     description = t('Failed to check for updates')
   }
   const updateAnnouncement = update.shouldNotify ? description : ''
-  if (versionPresentation) {
+  if (iconOnly) {
     const versionDescription = t(
       'System updates, current version: {{version}}',
-      { version }
+      { version: update.currentVersion?.trim() || t('Unknown version') }
     )
     description =
       update.shouldNotify || update.snapshot?.error
@@ -79,45 +77,7 @@ function AdminSystemUpdateAction(props: SystemUpdateActionProps) {
         : versionDescription
   }
 
-  let triggerContent = (
-    <>
-      {update.checking ? (
-        <Spinner data-icon='inline-start' aria-hidden='true' />
-      ) : (
-        <HugeiconsIcon
-          icon={update.shouldNotify ? ArrowUp01Icon : RefreshIcon}
-          data-icon='inline-start'
-          aria-hidden='true'
-        />
-      )}
-      <span className={cn(compact && 'hidden lg:inline')}>{label}</span>
-    </>
-  )
-  if (versionPresentation) {
-    triggerContent = (
-      <>
-        <HugeiconsIcon
-          icon={update.shouldNotify ? ArrowUp01Icon : InformationCircleIcon}
-          className={cn(
-            '@min-[22rem]/system-brand:hidden',
-            update.shouldNotify && 'text-primary'
-          )}
-          aria-hidden='true'
-        />
-        <span className='hidden max-w-32 truncate font-mono text-xs @min-[22rem]/system-brand:inline'>
-          {version}
-        </span>
-        {update.shouldNotify && (
-          <Badge
-            variant='secondary'
-            className='bg-primary/10 text-primary hidden h-5 px-1.5 text-[10px] @min-[22rem]/system-brand:inline-flex'
-          >
-            {t('Update available')}
-          </Badge>
-        )}
-      </>
-    )
-  }
+  const defaultIcon = iconOnly ? InformationCircleIcon : RefreshIcon
 
   return (
     <SystemUpdateDialog
@@ -127,33 +87,39 @@ function AdminSystemUpdateAction(props: SystemUpdateActionProps) {
       trigger={
         <Button
           type='button'
-          variant={
-            !versionPresentation && update.shouldNotify ? 'outline' : 'ghost'
-          }
+          variant={!iconOnly && update.shouldNotify ? 'outline' : 'ghost'}
           aria-label={description}
           title={description}
           aria-busy={update.checking}
           className={cn(
             'relative',
-            versionPresentation &&
-              'text-muted-foreground size-8 px-0 @min-[22rem]/system-brand:h-7 @min-[22rem]/system-brand:w-auto @min-[22rem]/system-brand:gap-1.5 @min-[22rem]/system-brand:px-1.5',
-            !versionPresentation &&
+            iconOnly && 'text-muted-foreground size-8 px-0',
+            !iconOnly &&
               compact &&
               'size-8 px-0 lg:w-auto lg:gap-1.5 lg:px-2.5',
-            !versionPresentation &&
+            !iconOnly &&
               update.shouldNotify &&
               'border-primary/40 bg-primary/10 text-primary'
           )}
         >
-          {triggerContent}
-          {update.shouldNotify && (versionPresentation || compact) && (
+          {update.checking ? (
+            <Spinner data-icon='inline-start' aria-hidden='true' />
+          ) : (
+            <HugeiconsIcon
+              icon={update.shouldNotify ? ArrowUp01Icon : defaultIcon}
+              data-icon='inline-start'
+              aria-hidden='true'
+            />
+          )}
+          {!iconOnly && (
+            <span className={cn(compact && 'hidden lg:inline')}>{label}</span>
+          )}
+          {update.shouldNotify && (iconOnly || compact) && (
             <Badge
               aria-hidden='true'
               className={cn(
                 'absolute -end-0.5 -top-0.5 size-1.5 min-w-0 p-0',
-                versionPresentation
-                  ? '@min-[22rem]/system-brand:hidden'
-                  : 'lg:hidden'
+                !iconOnly && 'lg:hidden'
               )}
             />
           )}
