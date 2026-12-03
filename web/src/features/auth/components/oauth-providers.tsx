@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils'
 
 import { useOAuthLogin } from '../hooks/use-oauth-login'
 import type { SystemStatus } from '../types'
+import googleSignInMark from './google-sign-in-mark.png'
 
 type OAuthProvidersProps = {
   status: SystemStatus | null
@@ -47,6 +48,21 @@ type ProviderButton = {
   onClick: () => void
   icon?: ReactNode
   disabled?: boolean
+}
+
+function isGoogleAuthorizationEndpoint(endpoint?: string): boolean {
+  if (!endpoint) return false
+
+  try {
+    const url = new URL(endpoint)
+    return (
+      url.origin === 'https://accounts.google.com' &&
+      (url.pathname === '/o/oauth2/v2/auth' ||
+        url.pathname === '/o/oauth2/auth')
+    )
+  } catch {
+    return false
+  }
 }
 
 export function OAuthProviders({
@@ -109,6 +125,17 @@ export function OAuthProviders({
         name: oidcDisplayName,
       }),
       onClick: handleOIDCLogin,
+      icon: isGoogleAuthorizationEndpoint(
+        status.oidc_authorization_endpoint
+      ) ? (
+        <img
+          src={googleSignInMark}
+          alt=''
+          width={18}
+          height={18}
+          className='size-full rounded-sm bg-white object-contain'
+        />
+      ) : undefined,
     })
   }
 
@@ -117,7 +144,7 @@ export function OAuthProviders({
       key: 'linuxdo',
       label: t('Continue with LinuxDO'),
       onClick: handleLinuxDOLogin,
-      icon: <IconLinuxDo className='h-4 w-4' />,
+      icon: <IconLinuxDo className='size-full' />,
     })
   }
 
@@ -126,7 +153,7 @@ export function OAuthProviders({
       key: 'telegram',
       label: t('Continue with Telegram'),
       onClick: handleTelegramLogin,
-      icon: <IconTelegram data-icon='inline-start' />,
+      icon: <IconTelegram />,
     })
   }
 
@@ -157,7 +184,7 @@ export function OAuthProviders({
         </div>
       </div>
 
-      <div className='flex flex-col gap-2'>
+      <div className='grid grid-cols-[minmax(0,1fr)_auto_minmax(0,max-content)_minmax(0,1fr)] gap-y-2'>
         {providerButtons.map(
           ({ key, label, onClick, icon, disabled: extraDisabled }) => (
             <Button
@@ -166,10 +193,27 @@ export function OAuthProviders({
               type='button'
               disabled={disabled || isLoading || extraDisabled}
               onClick={onClick}
-              className='h-11 w-full justify-center gap-2 rounded-lg'
+              className='col-span-full grid h-11 w-full grid-cols-subgrid gap-x-0 rounded-lg'
             >
-              {icon}
-              {label}
+              {icon && (
+                <span
+                  aria-hidden='true'
+                  className='col-start-2 flex size-[18px] items-center justify-center'
+                  data-icon='inline-start'
+                >
+                  {icon}
+                </span>
+              )}
+              <span
+                className={cn(
+                  'min-w-0 truncate',
+                  icon
+                    ? 'col-start-3 ms-2 text-start'
+                    : 'col-span-2 col-start-2 text-center'
+                )}
+              >
+                {label}
+              </span>
             </Button>
           )
         )}
