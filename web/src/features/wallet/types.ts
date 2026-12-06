@@ -123,6 +123,7 @@ export interface TopupInfo {
   /** Available networks for USDT checkout. */
   enable_crypto_topup?: boolean
   crypto_min_topup?: number
+  crypto_unit_price?: string
   crypto_networks?: CryptoNetwork[]
   /** Whether online topup is enabled */
   enable_online_topup: boolean

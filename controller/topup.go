@@ -56,6 +56,7 @@ func GetTopUpInfo(c *gin.Context) {
 	}
 
 	cryptoMinTopup := int64(1)
+	cryptoUnitPrice := ""
 	cfg, err := setting.GetCryptoPaymentConfig()
 	if err != nil {
 		common.ApiError(c, err)
@@ -64,6 +65,7 @@ func GetTopUpInfo(c *gin.Context) {
 	enableCrypto := isCryptoTopUpEnabled(cfg)
 	if enableCrypto {
 		cryptoMinTopup = cfg.MinTopUp
+		cryptoUnitPrice = cfg.UnitPrice
 		if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
 			minimum, err := common.WalletQuotaFromDecimalStrict(decimal.NewFromInt(cryptoMinTopup).Mul(decimal.NewFromFloat(common.QuotaPerUnit)))
 			if err != nil {
@@ -125,6 +127,7 @@ func GetTopUpInfo(c *gin.Context) {
 		"enable_crypto_topup":              enableCrypto,
 		"crypto_networks":                  cfg.Networks(),
 		"crypto_min_topup":                 cryptoMinTopup,
+		"crypto_unit_price":                cryptoUnitPrice,
 		"enable_online_topup":              isEpayTopUpEnabled(),
 		"enable_stripe_topup":              isStripeTopUpEnabled(),
 		"enable_creem_topup":               isCreemTopUpEnabled(),

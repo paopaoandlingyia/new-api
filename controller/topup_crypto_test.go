@@ -475,6 +475,7 @@ func TestCryptoCheckoutOwnershipAndValidation(t *testing.T) {
 	require.NoError(t, db.Create(&user).Error)
 	router := gin.New()
 	router.Use(func(c *gin.Context) { c.Set("id", user.Id) })
+	router.GET("/info", GetTopUpInfo)
 	router.POST("/pay", RequestCryptoPay)
 	router.GET("/orders/:trade_no", GetCryptoOrder)
 	router.GET("/config", GetCryptoPaymentConfig)
@@ -482,6 +483,20 @@ func TestCryptoCheckoutOwnershipAndValidation(t *testing.T) {
 	router.GET("/options", GetOptions)
 	router.PUT("/options", UpdateOption)
 	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/info", nil))
+	var topupInfo struct {
+		Success bool `json:"success"`
+		Data    struct {
+			EnableCryptoTopup bool   `json:"enable_crypto_topup"`
+			CryptoUnitPrice   string `json:"crypto_unit_price"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &topupInfo))
+	require.True(t, topupInfo.Success, response.Body.String())
+	assert.True(t, topupInfo.Data.EnableCryptoTopup)
+	assert.Equal(t, cfg.UnitPrice, topupInfo.Data.CryptoUnitPrice)
+
+	response = httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/pay", strings.NewReader(`{"amount":10,"network":"tron"}`)))
 	var checkout struct {
 		Success bool   `json:"success"`
@@ -563,6 +578,11 @@ func TestCryptoCheckoutOwnershipAndValidation(t *testing.T) {
 	raw, err = common.Marshal(cfg)
 	require.NoError(t, err)
 	common.OptionMap[setting.CryptoPaymentConfigKey] = string(raw)
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/info", nil))
+	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &topupInfo))
+	assert.False(t, topupInfo.Data.EnableCryptoTopup)
+	assert.Empty(t, topupInfo.Data.CryptoUnitPrice)
 	response = httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/pay", strings.NewReader(`{"amount":10,"network":"tron"}`)))
 	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &checkout))
@@ -823,4 +843,158 @@ func TestCryptoBSCAmountValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCryptoDustFilteringAndIgnoreWorkflow(t *testing.T) {
+	db := cryptoPaymentTestDB(t, "sqlite")
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.TopUp{}, &model.Log{}, &model.CryptoWallet{}, &model.CryptoPaymentOrder{}, &model.CryptoTransfer{}))
+
+	user := model.User{Username: "dust-user", Status: common.UserStatusEnabled}
+	require.NoError(t, db.Create(&user).Error)
+	bscWallet, err := model.EnsureCryptoWallet(cryptopay.BSC, cryptopay.USDT, cryptopay.BSCUSDTContract)
+	require.NoError(t, err)
+	tronWallet, err := model.EnsureCryptoWallet(cryptopay.TRON, cryptopay.USDT, cryptopay.TRONUSDTContract)
+	require.NoError(t, err)
+
+	now := time.Now().UnixMilli()
+	// BSC address-poisoning dust: 0.0000746 USDT (RawAmount = 74600000000000, AmountUnits = 0)
+	bscDust, _, err := model.RecordCryptoTransfer(cryptopay.Transfer{
+		Network: cryptopay.BSC, Asset: cryptopay.USDT, Address: bscWallet.Address,
+		TransactionID: "0x" + strings.Repeat("1", 64), EventIndex: 0,
+		Amount: 0, RawAmount: "74600000000000", Timestamp: now,
+	})
+	require.NoError(t, err)
+	credited, err := model.SettleCryptoTransfer(bscDust.ID, "", "")
+	require.NoError(t, err)
+	assert.False(t, credited)
+	require.NoError(t, db.First(bscDust, bscDust.ID).Error)
+	assert.Equal(t, model.CryptoReviewDust, bscDust.ReviewReason)
+
+	// Large BSC transfer with sub-micro precision (10.001000000000000001 USDT) must NOT be classified as dust.
+	bscLarge, _, err := model.RecordCryptoTransfer(cryptopay.Transfer{
+		Network: cryptopay.BSC, Asset: cryptopay.USDT, Address: bscWallet.Address,
+		TransactionID: "0x" + strings.Repeat("2", 64), EventIndex: 0,
+		Amount: 0, RawAmount: "10001000000000000001", Timestamp: now,
+	})
+	require.NoError(t, err)
+	_, err = model.SettleCryptoTransfer(bscLarge.ID, "", "")
+	require.NoError(t, err)
+	require.NoError(t, db.First(bscLarge, bscLarge.ID).Error)
+	assert.Equal(t, model.CryptoReviewUnmatchedAmount, bscLarge.ReviewReason)
+
+	// TRON dust (< 0.1 USDT) vs non-dust (= 0.1 USDT).
+	tronDust, _, err := model.RecordCryptoTransfer(cryptopay.Transfer{
+		Network: cryptopay.TRON, Asset: cryptopay.USDT, Address: tronWallet.Address,
+		TransactionID: strings.Repeat("3", 64), EventIndex: 0,
+		Amount: 99999, Timestamp: now,
+	})
+	require.NoError(t, err)
+	_, err = model.SettleCryptoTransfer(tronDust.ID, "", "")
+	require.NoError(t, err)
+	require.NoError(t, db.First(tronDust, tronDust.ID).Error)
+	assert.Equal(t, model.CryptoReviewDust, tronDust.ReviewReason)
+
+	tronReview, _, err := model.RecordCryptoTransfer(cryptopay.Transfer{
+		Network: cryptopay.TRON, Asset: cryptopay.USDT, Address: tronWallet.Address,
+		TransactionID: strings.Repeat("4", 64), EventIndex: 0,
+		Amount: 100000, Timestamp: now,
+	})
+	require.NoError(t, err)
+	_, err = model.SettleCryptoTransfer(tronReview.ID, "", "")
+	require.NoError(t, err)
+	require.NoError(t, db.First(tronReview, tronReview.ID).Error)
+	assert.Equal(t, model.CryptoReviewUnmatchedAmount, tronReview.ReviewReason)
+
+	// Simulate a legacy historical BSC dust record that still has unmatched_amount.
+	legacyDust, _, err := model.RecordCryptoTransfer(cryptopay.Transfer{
+		Network: cryptopay.BSC, Asset: cryptopay.USDT, Address: bscWallet.Address,
+		TransactionID: "0x" + strings.Repeat("5", 64), EventIndex: 0,
+		Amount: 0, RawAmount: "74600000000000", Timestamp: now,
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.Model(legacyDust).Update("review_reason", model.CryptoReviewUnmatchedAmount).Error)
+
+	router := gin.New()
+	router.GET("/transfers", ListCryptoTransfers)
+	router.POST("/transfers/ignore", IgnoreCryptoTransfer)
+	router.POST("/transfers/ignore-dust", IgnoreDustCryptoTransfers)
+
+	fetchList := func(filter string) (int64, int64, int64, int) {
+		t.Helper()
+		resp := httptest.NewRecorder()
+		router.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/transfers?filter="+filter, nil))
+		require.Equal(t, http.StatusOK, resp.Code)
+		var body struct {
+			Success bool `json:"success"`
+			Data    struct {
+				Items        []map[string]any `json:"items"`
+				Total        int64            `json:"total"`
+				PendingTotal int64            `json:"pending_total"`
+				IgnoredTotal int64            `json:"ignored_total"`
+			} `json:"data"`
+		}
+		require.NoError(t, common.Unmarshal(resp.Body.Bytes(), &body))
+		require.True(t, body.Success)
+		return body.Data.Total, body.Data.PendingTotal, body.Data.IgnoredTotal, len(body.Data.Items)
+	}
+
+	// Before cleanup: pending has bscLarge, tronReview, legacyDust (3); ignored has bscDust, tronDust (2).
+	total, pendingTotal, ignoredTotal, count := fetchList("pending")
+	assert.EqualValues(t, 3, total)
+	assert.EqualValues(t, 3, pendingTotal)
+	assert.EqualValues(t, 2, ignoredTotal)
+	assert.Equal(t, 3, count)
+
+	// One-click dust cleanup classifies legacyDust without touching bscLarge or tronReview.
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, httptest.NewRequest(http.MethodPost, "/transfers/ignore-dust", nil))
+	var dustResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			IgnoredCount int64 `json:"ignored_count"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(resp.Body.Bytes(), &dustResp))
+	require.True(t, dustResp.Success)
+	assert.EqualValues(t, 1, dustResp.Data.IgnoredCount)
+
+	// Admin ignores tronReview manually.
+	resp = httptest.NewRecorder()
+	router.ServeHTTP(resp, httptest.NewRequest(http.MethodPost, "/transfers/ignore", strings.NewReader(fmt.Sprintf(`{"transfer_id":%d}`, tronReview.ID))))
+	require.Equal(t, http.StatusOK, resp.Code)
+	require.NoError(t, db.First(tronReview, tronReview.ID).Error)
+	assert.Equal(t, model.CryptoReviewIgnored, tronReview.ReviewReason)
+
+	// Repeated automated scan must not overwrite ignored or dust status.
+	credited, err = model.SettleCryptoTransfer(tronReview.ID, "", "")
+	require.NoError(t, err)
+	assert.False(t, credited)
+	require.NoError(t, db.First(tronReview, tronReview.ID).Error)
+	assert.Equal(t, model.CryptoReviewIgnored, tronReview.ReviewReason)
+
+	// Verify filtered counts after manual ignore: pending = 1 (bscLarge), ignored = 4.
+	total, pendingTotal, ignoredTotal, count = fetchList("pending")
+	assert.EqualValues(t, 1, total)
+	assert.EqualValues(t, 1, pendingTotal)
+	assert.EqualValues(t, 4, ignoredTotal)
+	assert.Equal(t, 1, count)
+
+	total, _, _, count = fetchList("ignored")
+	assert.EqualValues(t, 4, total)
+	assert.Equal(t, 4, count)
+
+	// An ignored transfer can still be manually reconciled to a real order.
+	order, err := model.CreateCryptoPaymentOrder(tronWallet.ID, &model.TopUp{
+		TradeNo: "recover-ignored", UserId: user.Id, PaymentProvider: model.PaymentProviderCrypto, Status: common.TopUpStatusPending,
+	}, 500, 1000000, 30)
+	require.NoError(t, err)
+	credited, err = model.SettleCryptoTransfer(tronReview.ID, order.TradeNo, "admin")
+	require.NoError(t, err)
+	assert.True(t, credited)
+	require.NoError(t, db.First(tronReview, tronReview.ID).Error)
+	assert.Equal(t, order.TradeNo, tronReview.TradeNo)
+	assert.Empty(t, tronReview.ReviewReason)
+
+	// Already-matched transfer cannot be ignored.
+	require.ErrorContains(t, model.IgnoreCryptoTransfer(tronReview.ID), "already belongs")
 }

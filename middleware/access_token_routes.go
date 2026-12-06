@@ -161,6 +161,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/option/crypto-payment":                             accessTokenScopeRule("option:read"),
 	"PUT /api/option/crypto-payment":                             accessTokenScopeRule("option:write"),
 	"GET /api/option/crypto-payment/transfers":                   accessTokenScopeRule("option:read"),
+	"POST /api/option/crypto-payment/transfers/ignore":           accessTokenScopeRule("wallet:write"),
+	"POST /api/option/crypto-payment/transfers/ignore-dust":      accessTokenScopeRule("wallet:write"),
 	"POST /api/option/crypto-payment/reconcile":                  accessTokenScopeRule("wallet:write"),
 	"GET /api/option/channel_affinity_cache":                     accessTokenScopeRule("option:read"),
 	"DELETE /api/option/channel_affinity_cache":                  accessTokenScopeRule("option:write"),

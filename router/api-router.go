@@ -237,6 +237,8 @@ func SetApiRouter(router *gin.Engine) {
 			optionRoute.GET("/crypto-payment", controller.GetCryptoPaymentConfig)
 			optionRoute.PUT("/crypto-payment", controller.SaveCryptoPaymentConfig)
 			optionRoute.GET("/crypto-payment/transfers", controller.ListCryptoTransfers)
+			optionRoute.POST("/crypto-payment/transfers/ignore", controller.IgnoreCryptoTransfer)
+			optionRoute.POST("/crypto-payment/transfers/ignore-dust", controller.IgnoreDustCryptoTransfers)
 			optionRoute.POST("/crypto-payment/reconcile", controller.ReconcileCryptoTransfer)
 			optionRoute.GET("/channel_affinity_cache", controller.GetChannelAffinityCacheStats)
 			optionRoute.DELETE("/channel_affinity_cache", controller.ClearChannelAffinityCache)

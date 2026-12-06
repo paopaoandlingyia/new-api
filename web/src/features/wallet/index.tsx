@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -26,7 +26,11 @@ import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import { getCryptoOrder, requestCryptoPayment } from './api'
+import {
+  calculateCryptoAmount,
+  getCryptoOrder,
+  requestCryptoPayment,
+} from './api'
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
@@ -84,6 +88,17 @@ export function Wallet(props: WalletProps) {
   )
   const [cryptoNetworkOpen, setCryptoNetworkOpen] = useState(false)
   const [cryptoDialogOpen, setCryptoDialogOpen] = useState(false)
+  const cryptoAmount = useQuery({
+    queryKey: ['crypto-amount', topupAmount],
+    queryFn: async () => {
+      const response = await calculateCryptoAmount({ amount: topupAmount })
+      if (!response.success || !response.data) return null
+      return response.data
+    },
+    enabled: cryptoNetworkOpen && topupAmount > 0,
+    staleTime: 30_000,
+    meta: { errorToast: false },
+  })
   const cryptoPayment = useMutation({
     mutationFn: async (request: { amount: number; network: CryptoNetwork }) => {
       const response = await requestCryptoPayment(
@@ -432,6 +447,9 @@ export function Wallet(props: WalletProps) {
       {cryptoNetworkOpen && (
         <CryptoNetworkDialog
           networks={topupInfo?.crypto_networks ?? []}
+          unitPrice={topupInfo?.crypto_unit_price}
+          estimatedAmount={cryptoAmount.data ?? undefined}
+          estimating={cryptoAmount.isPending && topupAmount > 0}
           processing={cryptoPayment.isPending}
           onOpenChange={setCryptoNetworkOpen}
           onConfirm={(network) =>

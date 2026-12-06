@@ -273,12 +273,29 @@ func GetCryptoOrder(c *gin.Context) {
 
 func ListCryptoTransfers(c *gin.Context) {
 	page := common.GetPageQuery(c)
+	filter := strings.TrimSpace(c.Query("filter"))
+	if filter == "" {
+		filter = "pending"
+	}
+	hiddenReasons := []string{model.CryptoReviewDust, model.CryptoReviewIgnored}
+	var pendingTotal, ignoredTotal int64
+	if err := model.DB.Model(&model.CryptoTransfer{}).Where("trade_no = ? AND review_reason NOT IN ?", "", hiddenReasons).Count(&pendingTotal).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if err := model.DB.Model(&model.CryptoTransfer{}).Where("trade_no = ? AND review_reason IN ?", "", hiddenReasons).Count(&ignoredTotal).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	var records []model.CryptoTransfer
 	var total int64
 	query := model.DB.Model(&model.CryptoTransfer{}).Where("trade_no = ?", "")
-	if err := query.Count(&total).Error; err != nil {
-		common.ApiError(c, err)
-		return
+	if filter == "ignored" {
+		query = query.Where("review_reason IN ?", hiddenReasons)
+		total = ignoredTotal
+	} else {
+		query = query.Where("review_reason NOT IN ?", hiddenReasons)
+		total = pendingTotal
 	}
 	if err := query.Order("id desc").Offset(page.GetStartIdx()).Limit(page.GetPageSize()).Find(&records).Error; err != nil {
 		common.ApiError(c, err)
@@ -301,7 +318,12 @@ func ListCryptoTransfers(c *gin.Context) {
 		}
 		items = append(items, transferResponse{CryptoTransfer: record, Amount: amount})
 	}
-	common.ApiSuccess(c, gin.H{"items": items, "total": total})
+	common.ApiSuccess(c, gin.H{
+		"items":         items,
+		"total":         total,
+		"pending_total": pendingTotal,
+		"ignored_total": ignoredTotal,
+	})
 }
 
 func ReconcileCryptoTransfer(c *gin.Context) {
@@ -322,4 +344,32 @@ func ReconcileCryptoTransfer(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, nil)
+}
+
+func IgnoreCryptoTransfer(c *gin.Context) {
+	var req struct {
+		TransferID int64 `json:"transfer_id"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if req.TransferID <= 0 {
+		common.ApiErrorMsg(c, "Confirmed transfer is required")
+		return
+	}
+	if err := model.IgnoreCryptoTransfer(req.TransferID); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, nil)
+}
+
+func IgnoreDustCryptoTransfers(c *gin.Context) {
+	count, err := model.IgnoreDustCryptoTransfers()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"ignored_count": count})
 }

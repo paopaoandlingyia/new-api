@@ -90,7 +90,7 @@ func scanCryptoWallet(ctx context.Context, wallet model.CryptoWallet, scanner cr
 				if err := model.DB.First(record, record.ID).Error; err != nil {
 					return processed, err
 				}
-				if record.ReviewReason != "" {
+				if record.ReviewReason != "" && record.ReviewReason != model.CryptoReviewDust && record.ReviewReason != model.CryptoReviewIgnored {
 					logger.LogWarn(ctx, fmt.Sprintf("crypto payment requires review: transfer=%d tx=%s event=%d reason=%s", record.ID, record.TransactionID, record.EventIndex, record.ReviewReason))
 				}
 			}

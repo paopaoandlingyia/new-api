@@ -17,7 +17,29 @@ const (
 	cryptoPaymentAmountStep  = int64(1000)   // 0.001 USDT, stored as micro-USDT.
 	cryptoPaymentAmountRange = int64(100000) // Identifying suffix below 0.1 USDT.
 	cryptoPaymentCooldown    = 24 * time.Hour
+
+	CryptoReviewUnmatchedAmount      = "unmatched_amount"
+	CryptoReviewOutsidePaymentWindow = "outside_payment_window"
+	CryptoReviewOrderAlreadyPaid     = "order_already_paid"
+	CryptoReviewDust                 = "dust"
+	CryptoReviewIgnored              = "ignored"
 )
+
+var cryptoDustThreshold = decimal.New(1, -1) // 0.1 USDT
+
+// IsDust reports whether the on-chain transfer amount is below 0.1 USDT.
+// BSC transfers are checked from RawAmount (18 decimals) so large transfers
+// with sub-micro precision (AmountUnits == 0) are not misclassified as dust.
+func (t CryptoTransfer) IsDust() (bool, error) {
+	if t.Network == cryptopay.BSC {
+		raw, err := decimal.NewFromString(t.RawAmount)
+		if err != nil {
+			return false, err
+		}
+		return raw.Shift(-18).LessThan(cryptoDustThreshold), nil
+	}
+	return decimal.NewFromInt(t.AmountUnits).Shift(-6).LessThan(cryptoDustThreshold), nil
+}
 
 // CryptoWallet is also the allocation lock and durable scanner checkpoint.
 // Addresses remain monitored after configuration changes so old orders settle.
@@ -193,6 +215,10 @@ func SettleCryptoTransfer(transferID int64, manualTradeNo string, callerIP strin
 			}
 			return nil
 		}
+		// Repeated overlap/full scans must not overwrite admin-ignored or dust transfers.
+		if manualTradeNo == "" && (transfer.ReviewReason == CryptoReviewIgnored || transfer.ReviewReason == CryptoReviewDust) {
+			return nil
+		}
 		var wallet CryptoWallet
 		if err := lockForUpdate(tx).Where("network = ? AND asset = ? AND address = ?", transfer.Network, transfer.Asset, transfer.Address).First(&wallet).Error; err != nil {
 			return err
@@ -206,13 +232,21 @@ func SettleCryptoTransfer(transferID int64, manualTradeNo string, callerIP strin
 		}
 		err := query.First(&order).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) && manualTradeNo == "" {
-			review = "unmatched_amount"
+			review = CryptoReviewUnmatchedAmount
 			var count int64
 			if err := tx.Model(&CryptoPaymentOrder{}).Where("wallet_id = ? AND amount_units = ?", wallet.ID, transfer.AmountUnits).Count(&count).Error; err != nil {
 				return err
 			}
 			if count > 0 {
-				review = "outside_payment_window"
+				review = CryptoReviewOutsidePaymentWindow
+			} else {
+				isDust, dustErr := transfer.IsDust()
+				if dustErr != nil {
+					return dustErr
+				}
+				if isDust {
+					review = CryptoReviewDust
+				}
 			}
 		} else if err != nil {
 			return err
@@ -225,7 +259,7 @@ func SettleCryptoTransfer(transferID int64, manualTradeNo string, callerIP strin
 			return err
 		}
 		if topup.Status == common.TopUpStatusSuccess {
-			review = "order_already_paid"
+			review = CryptoReviewOrderAlreadyPaid
 			if manualTradeNo != "" {
 				return fmt.Errorf("order already paid")
 			}
@@ -270,4 +304,54 @@ func SettleCryptoTransfer(transferID int64, manualTradeNo string, callerIP strin
 		RecordTopupLog(userID, common.NewMessage("USDT top-up succeeded, order: {{order}}, amount added: {{quota}}, receipt: {{receipt}}", map[string]any{"order": tradeNo, "quota": quota, "receipt": transferID}), callerIP, PaymentProviderCrypto, method)
 	}
 	return credited, nil
+}
+
+// IgnoreCryptoTransfer marks an unmatched transfer as ignored so it leaves the
+// pending review queue while remaining available for manual reconciliation.
+func IgnoreCryptoTransfer(transferID int64) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var transfer CryptoTransfer
+		if err := lockForUpdate(tx).First(&transfer, transferID).Error; err != nil {
+			return err
+		}
+		if transfer.TradeNo != "" {
+			return fmt.Errorf("transfer already belongs to an order")
+		}
+		return tx.Model(&transfer).Update("review_reason", CryptoReviewIgnored).Error
+	})
+}
+
+// IgnoreDustCryptoTransfers classifies historical unmatched transfers below
+// 0.1 USDT as dust across all supported databases.
+func IgnoreDustCryptoTransfers() (int64, error) {
+	var records []CryptoTransfer
+	if err := DB.Where("trade_no = ? AND review_reason NOT IN ?", "", []string{CryptoReviewDust, CryptoReviewIgnored}).Find(&records).Error; err != nil {
+		return 0, err
+	}
+	dustIDs := make([]int64, 0)
+	for _, record := range records {
+		isDust, err := record.IsDust()
+		if err != nil {
+			return 0, err
+		}
+		if isDust {
+			dustIDs = append(dustIDs, record.ID)
+		}
+	}
+	if len(dustIDs) == 0 {
+		return 0, nil
+	}
+	var updated int64
+	const batchSize = 500
+	for start := 0; start < len(dustIDs); start += batchSize {
+		end := min(start+batchSize, len(dustIDs))
+		result := DB.Model(&CryptoTransfer{}).
+			Where("id IN ? AND trade_no = ?", dustIDs[start:end], "").
+			Update("review_reason", CryptoReviewDust)
+		if result.Error != nil {
+			return updated, result.Error
+		}
+		updated += result.RowsAffected
+	}
+	return updated, nil
 }

@@ -87,3 +87,36 @@ test('prevents checkout when no network is available', () => {
     screen.getByRole('button', { name: 'Create payment order' })
   ).toBeDisabled()
 })
+
+test('shows configured exchange rate and estimated USDT amount before order creation', () => {
+  render(
+    <CryptoNetworkDialog
+      networks={['tron', 'bsc']}
+      unitPrice='0.78'
+      estimatedAmount='7.80'
+      processing={false}
+      onOpenChange={vi.fn()}
+      onConfirm={vi.fn()}
+    />
+  )
+  expect(screen.getByText('Exchange rate')).toBeVisible()
+  expect(screen.getByText('1 USD = 0.78 USDT')).toBeVisible()
+  expect(screen.getByText('Estimated payment')).toBeVisible()
+  expect(screen.getByText('7.80 USDT')).toBeVisible()
+  expect(
+    screen.getByText('The final order adds an identifying suffix below 0.1 USDT.')
+  ).toBeVisible()
+})
+
+test('hides pricing summary when rate and estimate are absent', () => {
+  render(
+    <CryptoNetworkDialog
+      networks={['tron']}
+      processing={false}
+      onOpenChange={vi.fn()}
+      onConfirm={vi.fn()}
+    />
+  )
+  expect(screen.queryByText('Exchange rate')).not.toBeInTheDocument()
+  expect(screen.queryByText('Estimated payment')).not.toBeInTheDocument()
+})
