@@ -18,10 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useEffect, useRef } from 'react'
 
+import { createOrbitInteraction } from './orbit-interaction'
 import {
   BACKDROP_VIEWBOX,
   ORBIT,
   createArcRunners,
+  getOrbitSliceTransform,
   renderOrbitLightning,
   stepArcRunners,
   type OrbitPalette,
@@ -93,6 +95,56 @@ export function EmrailBackdrop() {
     let rafId = 0
     let lastTimestamp = 0
 
+    let interaction: ReturnType<typeof createOrbitInteraction> | undefined
+
+    const resetInteraction = () => {
+      canvas.style.cursor = ''
+      interaction =
+        !reducedMotion && width > 0 && height > 0
+          ? createOrbitInteraction(
+              getOrbitSliceTransform(width, height),
+              runners
+            )
+          : undefined
+    }
+
+    const events = new AbortController()
+    const { signal } = events
+    const leave = () => {
+      canvas.style.cursor = ''
+      interaction?.leave()
+    }
+    const move = (event: PointerEvent) => {
+      if (!interaction || !event.isPrimary) return
+      const near = interaction.move(
+        { x: event.offsetX, y: event.offsetY },
+        event.pointerType === 'touch'
+      )
+      canvas.style.cursor = near ? 'pointer' : ''
+    }
+    canvas.addEventListener('pointerenter', move, { signal })
+    canvas.addEventListener('pointermove', move, { signal })
+    canvas.addEventListener('pointerdown', move, { signal })
+    canvas.addEventListener(
+      'pointerleave',
+      (event) => {
+        if (event.pointerType !== 'touch') leave()
+      },
+      { signal }
+    )
+    canvas.addEventListener('pointercancel', leave, { signal })
+    canvas.addEventListener(
+      'click',
+      (event) => {
+        interaction?.click(
+          { x: event.offsetX, y: event.offsetY },
+          event instanceof PointerEvent && event.pointerType === 'touch'
+        )
+      },
+      { signal }
+    )
+    window.addEventListener('blur', leave, { signal })
+
     const drawCurrentFrame = (): void => {
       if (width <= 0 || height <= 0) {
         return
@@ -104,7 +156,8 @@ export function EmrailBackdrop() {
         dpr,
         runners,
         palette,
-        !reducedMotion
+        !reducedMotion,
+        interaction?.draw
       )
     }
 
@@ -115,6 +168,7 @@ export function EmrailBackdrop() {
       dpr = Math.min(window.devicePixelRatio || 1, 2)
       canvas.width = Math.max(1, Math.round(width * dpr))
       canvas.height = Math.max(1, Math.round(height * dpr))
+      resetInteraction()
       drawCurrentFrame()
     }
 
@@ -134,9 +188,10 @@ export function EmrailBackdrop() {
       if (lastTimestamp === 0) {
         lastTimestamp = timestamp
       }
-      const dtMs = timestamp - lastTimestamp
+      const dtMs = Math.min(64, Math.max(0, timestamp - lastTimestamp))
       lastTimestamp = timestamp
       stepArcRunners(runners, dtMs)
+      interaction?.step(dtMs)
       drawCurrentFrame()
       rafId = window.requestAnimationFrame(tick)
     }
@@ -151,6 +206,7 @@ export function EmrailBackdrop() {
 
     const handleVisibilityChange = (): void => {
       if (document.hidden) {
+        leave()
         stopLoop()
       } else {
         startLoop()
@@ -159,12 +215,12 @@ export function EmrailBackdrop() {
 
     const handleMotionChange = (event: MediaQueryListEvent): void => {
       reducedMotion = event.matches
+      runners = createArcRunners()
+      resetInteraction()
       if (reducedMotion) {
         stopLoop()
-        runners = createArcRunners()
         drawCurrentFrame()
       } else {
-        runners = createArcRunners()
         startLoop()
       }
     }
@@ -196,6 +252,7 @@ export function EmrailBackdrop() {
 
     return () => {
       stopLoop()
+      events.abort()
       themeObserver.disconnect()
       resizeObserver?.disconnect()
       document.removeEventListener('visibilitychange', handleVisibilityChange)
@@ -280,7 +337,7 @@ export function EmrailBackdrop() {
       <canvas
         ref={canvasRef}
         data-emrail-lightning=''
-        className='absolute inset-0 size-full'
+        className='pointer-events-auto absolute inset-0 size-full motion-reduce:pointer-events-none'
       />
     </div>
   )

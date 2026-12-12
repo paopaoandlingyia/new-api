@@ -25,6 +25,7 @@ import { STATUS_QUERY_KEY } from '@/lib/status-query'
 
 import { EmrailBackdrop } from '../components/emrail/emrail-backdrop'
 import { EmrailHero } from '../components/emrail/emrail-hero'
+import { createOrbitInteraction } from '../components/emrail/orbit-interaction'
 import {
   AURA_REACH,
   BACKDROP_VIEWBOX,
@@ -83,6 +84,79 @@ function seededRandom(seed: number): () => number {
     return state / 4294967296
   }
 }
+
+function screenPoint(s: number, width: number, height: number) {
+  const { x, y } = sampleOrbitLocal(s, 0)
+  const angle = (ORBIT.rotationDeg * Math.PI) / 180
+  const view = getOrbitSliceTransform(width, height)
+  return {
+    x:
+      view.offsetX +
+      view.scale * (ORBIT.cx + x * Math.cos(angle) - y * Math.sin(angle)),
+    y:
+      view.offsetY +
+      view.scale * (ORBIT.cy + x * Math.sin(angle) + y * Math.cos(angle)),
+  }
+}
+
+it.each([
+  [1920, 640],
+  [390, 512],
+])('triggers one surge per pointer contact at %i × %i', (width, height) => {
+  const runners = createArcRunners(seededRandom(9))
+  const interaction = createOrbitInteraction(
+    getOrbitSliceTransform(width, height),
+    runners
+  )
+  const point = screenPoint(runners[0].headS, width, height)
+  interaction.move({ ...point, y: point.y + 71 })
+  interaction.step(16)
+  expect(runners[0].surgeMs).toBe(0)
+  interaction.move({ ...point, y: point.y + 69 })
+  interaction.step(16)
+  expect(runners[0].surgeMs).toBeGreaterThan(0)
+  for (let i = 0; i < 12; i++) {
+    stepArcRunners(runners, 16)
+    interaction.move(screenPoint(runners[0].headS, width, height))
+    interaction.step(16)
+  }
+  expect(runners[0].surgeMs).toBe(0)
+  expect(runners[1].surgeMs).toBe(0)
+})
+
+it('sends two pulses across the rail seam and hits moving beams even after pointer exit', () => {
+  const runners = createArcRunners(seededRandom(13))
+  const view = getOrbitSliceTransform(1440, 640)
+  const interaction = createOrbitInteraction(view, runners)
+  interaction.click(screenPoint(ORBIT_PERIMETER * 0.98, 1440, 640))
+  interaction.leave()
+  const hits: string[] = []
+  for (let i = 0; i < 45; i++) {
+    stepArcRunners(runners, 16)
+    interaction.step(16)
+    for (const runner of runners) {
+      if (runner.surgeMs > 0 && !hits.includes(runner.colorKey)) {
+        hits.push(runner.colorKey)
+      }
+    }
+    if (i === 27) expect(hits).toEqual(['primary'])
+  }
+  expect(hits).toEqual(['primary', 'secondary'])
+})
+
+it('does not launch rail pulses from an off-rail click', () => {
+  const runners = createArcRunners(seededRandom(6))
+  const interaction = createOrbitInteraction(
+    getOrbitSliceTransform(1440, 640),
+    runners
+  )
+  interaction.click({ x: 450, y: 350 })
+  for (let i = 0; i < 65; i++) {
+    stepArcRunners(runners, 16)
+    interaction.step(16)
+    expect(runners.every((runner) => runner.surgeMs === 0)).toBe(true)
+  }
+})
 
 it.each([1, 42, 9001])(
   'keeps the crackle sparse and close to the slug body (seed %s)',

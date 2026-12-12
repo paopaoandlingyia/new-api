@@ -41,7 +41,7 @@ export interface OrbitPalette {
   isDark: boolean
 }
 
-function rgba(color: RgbColor, alpha: number): string {
+export function rgba(color: RgbColor, alpha: number): string {
   return `rgba(${color[0]}, ${color[1]}, ${color[2]}, ${alpha})`
 }
 
@@ -87,7 +87,7 @@ for (let i = 1; i <= LUT_STEPS; i += 1) {
 }
 
 export const ORBIT_PERIMETER = orbitCumLength[LUT_STEPS]
-const ORBIT_SPEED = ORBIT_PERIMETER / 16000
+export const ORBIT_SPEED = ORBIT_PERIMETER / 16000
 
 /** Half thickness of the slug body across the rail. */
 const SLUG_HALF_WIDTH = 2.4
@@ -110,6 +110,17 @@ export function getOrbitSliceTransform(
     offsetX: (width - BACKDROP_VIEWBOX.width * scale) / 2,
     offsetY: (height - BACKDROP_VIEWBOX.height * scale) / 2,
   }
+}
+
+export function toOrbitLocal(
+  point: SlugPoint,
+  view: SliceTransform
+): SlugPoint {
+  const x = (point.x - view.offsetX) / view.scale - ORBIT.cx
+  const y = (point.y - view.offsetY) / view.scale - ORBIT.cy
+  const cos = Math.cos(ORBIT_ROTATION_RAD)
+  const sin = Math.sin(ORBIT_ROTATION_RAD)
+  return { x: x * cos + y * sin, y: y * cos - x * sin }
 }
 
 function orbitAngle(distance: number): number {
@@ -155,7 +166,7 @@ export function sampleOrbitLocal(
 }
 
 /** Midpoint displacement: the classic recipe for a lightning bolt. */
-function jaggedPath(
+export function jaggedPath(
   from: SlugPoint,
   to: SlugPoint,
   roughness: number,
@@ -279,6 +290,17 @@ function spawnArc(
   }
 }
 
+export function surgeRunner(
+  runner: ArcRunnerState,
+  count = 1,
+  random = Math.random
+): void {
+  for (let i = 0; i < count; i++) {
+    runner.arcs.push(spawnArc(runner, random, true))
+  }
+  runner.surgeMs = SURGE_DURATION_MS
+}
+
 function spawnDueArcs(
   runner: ArcRunnerState,
   dtMs: number,
@@ -292,11 +314,7 @@ function spawnDueArcs(
   }
   runner.nextSurgeMs -= dtMs
   if (runner.nextSurgeMs <= 0) {
-    const burst = 2
-    for (let i = 0; i < burst; i++) {
-      runner.arcs.push(spawnArc(runner, random, true))
-    }
-    runner.surgeMs = SURGE_DURATION_MS
+    surgeRunner(runner, 2, random)
     runner.nextSurgeMs = 2600 + random() * 2600
   }
 }
@@ -353,7 +371,7 @@ export function stepArcRunners(
   }
 }
 
-function traceOrbit(
+export function traceOrbit(
   ctx: CanvasRenderingContext2D,
   startS: number,
   endS: number
@@ -362,7 +380,7 @@ function traceOrbit(
   ctx.ellipse(0, 0, ORBIT.rx, ORBIT.ry, 0, orbitAngle(startS), orbitAngle(endS))
 }
 
-function tracePolyline(
+export function tracePolyline(
   ctx: CanvasRenderingContext2D,
   points: readonly SlugPoint[]
 ): void {
@@ -370,22 +388,28 @@ function tracePolyline(
   for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y)
 }
 
-/**
- * A crisp white line. On dark it glows white; on light a faint cool shadow
- * gives the white an edge so it stays legible without adding color.
- */
-function strokeWhite(
+function strokeArc(
   ctx: CanvasRenderingContext2D,
   alpha: number,
   width: number,
-  glow: number,
+  glowUnit: number,
+  darkBlur: number,
   isDark: boolean
 ): void {
   ctx.save()
-  ctx.shadowColor = isDark
-    ? 'rgba(255, 255, 255, 0.85)'
-    : 'rgba(30, 41, 59, 0.55)'
-  ctx.shadowBlur = glow
+  if (isDark) {
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.85)'
+    ctx.shadowBlur = glowUnit * darkBlur
+  } else {
+    // A narrow cool outline keeps the white core visible on pale backgrounds.
+    ctx.strokeStyle = '#667282'
+    ctx.globalAlpha = alpha * 0.56
+    ctx.lineWidth = (width / 0.4) * 1.1
+    ctx.shadowColor = 'rgba(30, 41, 59, 0.55)'
+    ctx.shadowBlur = glowUnit * 1.38
+    ctx.stroke()
+    ctx.shadowBlur = 0
+  }
   ctx.strokeStyle = '#ffffff'
   ctx.globalAlpha = alpha
   ctx.lineWidth = width
@@ -474,11 +498,11 @@ function drawRunner(
     const alpha = arc.flicker * (1 - life ** 3)
     ctx.beginPath()
     tracePolyline(ctx, arc.points)
-    strokeWhite(ctx, alpha * 0.9, 0.4, glowUnit * 2.5, palette.isDark)
+    strokeArc(ctx, alpha * 0.9, 0.4, glowUnit, 2.5, palette.isDark)
     if (arc.branches.length > 0) {
       ctx.beginPath()
       for (const branch of arc.branches) tracePolyline(ctx, branch)
-      strokeWhite(ctx, alpha * 0.6, 0.28, glowUnit * 1.5, palette.isDark)
+      strokeArc(ctx, alpha * 0.6, 0.28, glowUnit, 1.5, palette.isDark)
     }
   }
   ctx.restore()
@@ -491,7 +515,12 @@ export function renderOrbitLightning(
   dpr: number,
   runners: readonly ArcRunnerState[],
   palette: OrbitPalette,
-  showArcs: boolean
+  showArcs: boolean,
+  drawInteraction?: (
+    ctx: CanvasRenderingContext2D,
+    isDark: boolean,
+    dpr: number
+  ) => void
 ): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, Math.round(width * dpr), Math.round(height * dpr))
@@ -511,5 +540,6 @@ export function renderOrbitLightning(
   for (const runner of runners) {
     drawRunner(ctx, runner, palette, showArcs, glowUnit)
   }
+  if (showArcs) drawInteraction?.(ctx, palette.isDark, dpr)
   ctx.restore()
 }
